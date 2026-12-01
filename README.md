@@ -106,7 +106,7 @@ Optional. The host sends one request, two at most, to the model currently connec
 
 About smut the model gets only "bed scenes: yes": no counts and no names. The checkbox "Add snippets of my own text" adds the last line you sent to each dropped bot. It is off by default. You see the folder and the full request before sending.
 
-**Hosts:** The Joker, Kind friend, Fluff lover, Smut lover, Gore lover, Wewwa herself, Mafia boss.
+**Hosts:** The Joker, Kind friend, Fluff lover, Smut lover, Gore lover, Wewwa herself, Mafia boss, and **Your own host**: describe who they are and how they write in your own words, in any language, up to 3,000 characters. The model takes the voice and manner from your description; the slide format and the checks stay the same. The description is remembered.
 
 **What it writes:** six slides in fixed forms (a list, a word, a score, a duel, a quote, stickers), an archetype for the final card and new captions for the base slides. Every answer is checked: names and words must come from the folder, numbers must match, lines must fit. If something fails, the host asks once more for the missing part only. Whatever is still missing, the extension builds from your numbers itself, without jokes. The Done screen says what did not pass.
 
@@ -251,7 +251,7 @@ https://github.com/wewwaistyping/SLAYwrapped
 
 Про смут модель получает только "постельные сцены: были": ни чисел, ни имён. Галочка "Добавить кусочки моего текста" добавляет последнюю фразу, которую ты написала каждому брошенному боту. По умолчанию она выключена. Папочку и весь запрос целиком видно до отправки.
 
-**Ведущие:** Шутник, Добрая подруга, Любитель флаффа, Любитель смута, Любитель жести, Прогрев от Wewwa, Мафиябосс.
+**Ведущие:** Шутник, Добрая подруга, Любитель флаффа, Любитель смута, Любитель жести, Прогрев от Wewwa, Мафиябосс и **Свой ведущий**: опиши своими словами, кто он и как пишет, на любом языке, до 3 000 знаков. Модель возьмёт из описания голос и манеру, а формат слайдов и проверки останутся те же. Описание запоминается.
 
 **Что пишет:** шесть слайдов готовых форм (список, слово, счёт, дуэль, цитата, стикеры), архетип для итоговой карточки и новые подписи к основным слайдам. Каждый ответ проверяется: имена и слова должны быть из папочки, цифры должны совпадать, строки должны влезать. Если что-то не прошло, шутник один раз переспрашивает только про недостающее. Чего так и не хватило, расширение собирает само из твоих цифр, уже без шуток. На экране "Готово" написано, что не прошло проверку.
 

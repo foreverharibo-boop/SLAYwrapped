@@ -6,12 +6,13 @@ import { baseLines } from './slides.js';
 import { tr, lang, setLang, guessLang, fmt } from './lang.js';
 
 const KEY = 'slayWrapped';
-const VERSION = '0.8.7'; // видно на стартовом экране: так понятно, какая сборка стоит у человека
+const VERSION = '0.8.8'; // видно на стартовом экране: так понятно, какая сборка стоит у человека
 const s = HOST.settings(KEY);
 setFace(HOST.face);
 s.pos ??= null;
 s.gender ??= 'f';
 s.tone ??= 'joker';
+s.customHost ??= ''; // описание своего ведущего, его пишет сам человек на экране шутника
 if (!(s.tone in PERSONAS)) s.tone = s.tone === 'roast' ? 'gore' : 'joker';
 s.skipTags ??= '';
 s.keepTags ??= '';
@@ -304,18 +305,29 @@ function screenJoker() {
 <label class="swr-c"><input type="checkbox" id="swr_pieces"> ${tr('Добавить кусочки моего текста', 'Add snippets of my own text')}</label>
 <label>${tr('Кто ведёт итоги', 'Who hosts the review')}<select id="swr_t">${Object.entries(PERSONAS).map(([k, c]) => `<option value="${k}">${tr(c.label, c.labelEn)}</option>`).join('')}</select></label>
 <p class="swr-fine" id="swr_voice"></p>
+<label id="swr_cw" hidden>${tr('Опиши ведущего: кто он и как пишет', 'Describe your host: who they are and how they write')}<textarea id="swr_cv" maxlength="3000" placeholder="${tr('Например: строгая учительница литературы. Ставит оценку каждому слайду, вздыхает над штампами и хвалит редкие удачные слова', 'For example: a strict literature teacher. Grades every slide, sighs at clichés and praises the rare good word')}"></textarea></label>
 <p class="swr-err" id="swr_e"></p>
 <button class="swr-go" id="swr_send">${tr('Отправить', 'Send')}</button>
 <button class="swr-alt" id="swr_back">${tr('Назад', 'Back')}</button>`);
     const pre = root.querySelector('#swr_folder'), box = root.querySelector('#swr_pieces'), t = root.querySelector('#swr_t'), send = root.querySelector('#swr_send');
     const full = root.querySelector('#swr_full'), lines = Object.fromEntries(Object.entries(baseLines(R, s.gender)).filter(([k, v]) => v && !PRIVATE.has(k)));
-    const show = () => { const folder = buildFolder(R, { pieces: box.checked, noSwipes: HOST.noSwipes }); pre.textContent = folder; full.textContent = buildPrompt(folder, { gender: s.gender, tone: t.value, lines, app: HOST.name }); };
+    const show = () => { const folder = buildFolder(R, { pieces: box.checked, noSwipes: HOST.noSwipes }); pre.textContent = folder; full.textContent = buildPrompt(folder, { gender: s.gender, tone: t.value, custom: s.customHost, lines, app: HOST.name }); };
     t.value = s.tone; show(); box.onchange = show;
-    const voice = () => { root.querySelector('#swr_voice').textContent = tr(PERSONAS[t.value].voice, PERSONAS[t.value].voiceEn); };
+    // свой ведущий: поле для описания видно, только когда он выбран. Текст запоминается
+    const cw = root.querySelector('#swr_cw'), cv = root.querySelector('#swr_cv');
+    cv.value = s.customHost;
+    cv.oninput = () => { s.customHost = cv.value; HOST.save(); show(); };
+    const voice = () => {
+        cw.hidden = t.value !== 'custom';
+        root.querySelector('#swr_voice').textContent = t.value === 'custom'
+            ? tr('Модель возьмёт из описания голос и манеру. Формат слайдов и проверки останутся как у всех ведущих.', 'The model takes the voice and manner from your description. The slide format and the checks stay the same as for every host.')
+            : tr(PERSONAS[t.value].voice, PERSONAS[t.value].voiceEn);
+    };
     voice(); t.onchange = () => { voice(); show(); };
     const back = root.querySelector('#swr_back');
     back.onclick = screenReady;
     send.onclick = async () => {
+        if (t.value === 'custom' && !s.customHost.trim()) { root.querySelector('#swr_e').textContent = tr('Сначала опиши своего ведущего.', 'Describe your host first.'); cv.focus(); return; }
         s.tone = t.value; HOST.save();
         // модель с размышлениями может думать пару минут: показываем, сколько прошло, и даём отменить
         let stopped = false;
@@ -327,7 +339,7 @@ function screenJoker() {
         back.onclick = () => { stopped = true; try { HOST.stop(); } catch { /* запрос уже закончился */ } };
         const idle = label => { send.disabled = false; send.textContent = label; back.textContent = tr('Назад', 'Back'); back.onclick = screenReady; };
         try {
-            const r = await askJoker(R, { pieces: box.checked, gender: s.gender, tone: s.tone, isCancelled: () => stopped, app: HOST.name, noSwipes: HOST.noSwipes, generate: HOST.generate, amountGen: HOST.amountGen?.() });
+            const r = await askJoker(R, { pieces: box.checked, gender: s.gender, tone: s.tone, custom: s.customHost, isCancelled: () => stopped, app: HOST.name, noSwipes: HOST.noSwipes, generate: HOST.generate, amountGen: HOST.amountGen?.() });
             joker = { ...r, lang: lang() };
             saveCache();
             // пока модель думала, окно могли закрыть или уйти в сторис: ответ сохранён, экран не трогаем
@@ -358,7 +370,13 @@ function screenStory() {
     let cur = -1, outT, progT;
     // подгонка меряет вёрстку, это дорого: при смене слайда трогаем только его, а все сразу один раз, когда догрузились шрифты
     const within = (sel, scope) => { const all = [...st.querySelectorAll(sel)]; return scope ? all.filter(e => scope.contains(e)) : all; };
-    const fitAll = scope => within('[data-fit], .fit', scope).forEach(e => { let z = e.classList.contains('fit') ? 22 : (parseFloat(e.dataset.max) || parseFloat(e.style.fontSize) || 14); e.style.fontSize = z + 'cqw'; while (e.scrollWidth > e.clientWidth && z > 6) e.style.fontSize = (z -= .5) + 'cqw'; });
+    // data-lines: больше строк нельзя. Длинный архетип на итоговой карточке иначе выталкивал низ карточки за край
+    const fitAll = scope => within('[data-fit], .fit', scope).forEach(e => {
+        let z = e.classList.contains('fit') ? 22 : (parseFloat(e.dataset.max) || parseFloat(e.style.fontSize) || 14); e.style.fontSize = z + 'cqw';
+        while (e.scrollWidth > e.clientWidth && z > 6) e.style.fontSize = (z -= .5) + 'cqw';
+        const lines = +e.dataset.lines, tall = () => e.offsetHeight > lines * parseFloat(getComputedStyle(e).lineHeight) + 2;
+        if (lines) while (tall() && z > 6) e.style.fontSize = (z -= .5) + 'cqw';
+    });
     // шутка модели может оказаться с длинным словом: уменьшаем, пока не влезет
     const fitWrap = scope => within('.slot .say, .slot .quote, .slot .d:not(.split), .slot .big2', scope).forEach(e => { let z = parseFloat(getComputedStyle(e).fontSize) / st.clientWidth * 100; while (e.scrollWidth > e.clientWidth && z > 3.5) e.style.fontSize = (z -= .3) + 'cqw'; });
     const shrink = e => { const z = parseFloat(getComputedStyle(e).fontSize) / st.clientWidth * 100; if (z > 2.6) e.style.fontSize = z * .93 + 'cqw'; };
@@ -551,9 +569,12 @@ async function drawCard() {
     // подпись автора маленькими буквами в правом верхнем углу карточки
     g.save(); g.textAlign = 'right'; g.font = '500 26px "Bricolage Grotesque", sans-serif'; g.fillStyle = '#17171d99';
     g.fillText('bingo by @wewwajai', W - m - 70, m + 62); g.restore();
+    // архетип: из двух слов каждое на своей строке, как было. Длиннее: слова собираются в две строки, шрифт ужимается, пока не влезет
     let size = 136; g.font = `800 ${size}px "Bricolage Grotesque", sans-serif`;
-    const words = card.title.split(' ');
-    while (Math.max(...words.map(l => g.measureText(l).width)) > W - 2 * m - 140 && size > 60) { size -= 4; g.font = `800 ${size}px "Bricolage Grotesque", sans-serif`; }
+    const maxW = W - 2 * m - 140, parts = card.title.split(' ');
+    const lay = () => parts.length <= 2 ? parts : parts.reduce((out, w) => { const last = out.at(-1); if (last && g.measureText(last + ' ' + w).width <= maxW) out[out.length - 1] = last + ' ' + w; else out.push(w); return out; }, []);
+    let words = lay();
+    while ((words.length > 2 || Math.max(...words.map(l => g.measureText(l).width)) > maxW) && size > 60) { size -= 4; g.font = `800 ${size}px "Bricolage Grotesque", sans-serif`; words = lay(); }
     words.forEach((l, i) => g.fillText(l, left - 6, m + 150 + (i + 1) * size * .92));
     const top = m + 180 + words.length * size * .92;
     // тройка главных: первый портрет крупнее, все стоят на одной линии

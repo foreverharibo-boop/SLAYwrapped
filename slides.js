@@ -357,7 +357,7 @@ export function buildSlides(R, { gender = 'f', slots = [], archetype = '', lines
   <div class="card pop">
     <div class="card-top">${MARK}<span class="by">bingo by @wewwajai</span></div>
     <div class="kick">${tr(`Мой ${R.year} ${place[0]}`, `My ${R.year} ${place[1]}`)}</div>
-    <div class="d" data-fit style="font-size:14cqw;margin-top:2cqw">${esc(archetype || X0.archetype)}</div>
+    <div class="d" data-fit data-max="14" data-lines="2" style="font-size:14cqw;margin-top:2cqw">${esc(archetype || X0.archetype)}</div>
     <div class="trio">${trio.map(c => `<div>${ph(c.avatar, 'ph')}<b>${esc(c.name)}</b><small>${c.y}</small></div>`).join('')}</div>
     <dl>${stats.map(([k, n]) => `<div><dt>${k}</dt><dd>${n}</dd></div>`).join('')}</dl>
     <div class="foot ser"><span>${esc(foot[0])}</span><span>${esc(foot[1])}</span></div>

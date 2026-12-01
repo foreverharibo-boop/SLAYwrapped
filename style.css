@@ -395,3 +395,6 @@
 #swr .wardrobe .more{display:flex;flex-direction:column;justify-content:center;align-items:center;aspect-ratio:3/4;border:.6cqw solid currentColor;border-radius:3cqw;font-weight:800;line-height:.95;text-align:center}
 #swr .wardrobe .more b{font-size:9cqw;letter-spacing:-.05em}
 #swr .wardrobe .more span{font-size:2.8cqw}
+/* поле для описания своего ведущего на экране шутника */
+#swr .swr-page textarea{font:500 14px/1.4 "Bricolage Grotesque",sans-serif;padding:10px 12px;border-radius:12px;background:#1a1a1c;color:var(--bone);border:1px solid #ffffff40;width:100%;min-height:8em;resize:vertical;-webkit-user-select:text;user-select:text}
+#swr .swr-page textarea::placeholder{color:#ffffff66}
