@@ -1,23 +1,22 @@
-import { saveSettingsDebounced } from '../../../../script.js';
-import { extension_settings } from '../../../extensions.js';
-import { localforage } from '../../../../lib.js';
+import { HOST } from './host.js';
 import { runCount, HELPER_GUESS, ourChars } from './count.js';
-import { buildSlides, faceUrl } from './slides.js';
+import { buildSlides, faceUrl, setFace } from './slides.js';
 import { askJoker, buildFolder, buildPrompt, PERSONAS, PRIVATE } from './joker.js';
 import { baseLines } from './slides.js';
 import { tr, lang, setLang, guessLang, fmt } from './lang.js';
 
 const KEY = 'slayWrapped';
-const VERSION = '0.7.7'; // видно на стартовом экране: так понятно, какая сборка стоит у человека
-const s = extension_settings[KEY] ??= {};
+const VERSION = '0.8.3'; // видно на стартовом экране: так понятно, какая сборка стоит у человека
+const s = HOST.settings(KEY);
+setFace(HOST.face);
 s.pos ??= null;
 s.gender ??= 'f';
 s.tone ??= 'joker';
 if (!(s.tone in PERSONAS)) s.tone = s.tone === 'roast' ? 'gore' : 'joker';
 s.skipTags ??= '';
 s.keepTags ??= '';
-s.lang ??= guessLang(); // по умолчанию как язык таверны, меняется на стартовом экране
-setLang(s.lang);
+// язык: либо его задаёт приложение, либо по умолчанию как у таверны и меняется на стартовом экране
+if (HOST.lang) setLang(HOST.lang()); else { s.lang ??= guessLang(); setLang(s.lang); }
 
 const FONT = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Instrument+Serif:ital@0;1&display=swap';
 
@@ -28,8 +27,8 @@ let R = null, joker = { ...NO_JOKER }, cancelled = false, card = null;
 const cacheKey = y => `slayWrapped:${y}`;
 // CACHE_V растёт, когда меняется состав подсчёта: старый кэш тогда не подхватывается
 const CACHE_V = 1;
-const saveCache = async () => { try { if (R) await localforage.setItem(cacheKey(R.year), { v: CACHE_V, ver: VERSION, R, joker, at: Date.now() }); } catch (e) { console.warn('[SLAYwrapped] кэш', e); } };
-const loadCache = async y => { try { const c = await localforage.getItem(cacheKey(y)); return c && (c.v ?? 1) === CACHE_V ? c : null; } catch { return null; } };
+const saveCache = async () => { try { if (R) await HOST.cache.set(cacheKey(R.year), { v: CACHE_V, ver: VERSION, R, joker, at: Date.now() }); } catch (e) { console.warn('[SLAYwrapped] кэш', e); } };
+const loadCache = async y => { try { const c = await HOST.cache.get(cacheKey(y)); return c && (c.v ?? 1) === CACHE_V ? c : null; } catch { return null; } };
 // ответ шутника написан на одном языке: при другом языке итогов он не показывается, но и не теряется
 const jk = () => (joker.lang || 'ru') === lang() ? joker : NO_JOKER;
 const ago = t => new Date(t).toLocaleDateString(tr('ru-RU', 'en-US'), { day: 'numeric', month: 'long' });
@@ -46,7 +45,10 @@ const root = document.createElement('div');
 root.id = 'swr';
 root.className = 'slay';
 root.hidden = true;
-document.body.append(root, fab);
+// Приложение может запустить этот код заново (Tavo делает так при каждом входе в чат): прошлый экземпляр убирает за собой окно, обработчики и подсчёт
+globalThis.__swrDispose?.();
+document.getElementById('swr')?.remove();
+HOST.noFab ? document.body.append(root) : document.body.append(root, fab);
 
 function placeFab() {
     const size = 46, p = s.pos ?? { x: innerWidth - size - 14, y: Math.round(innerHeight * .55) };
@@ -63,14 +65,14 @@ fab.addEventListener('pointermove', e => {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) moved = true;
     if (moved) { s.pos = { x: e.clientX - drag.dx, y: e.clientY - drag.dy }; placeFab(); }
 });
-fab.addEventListener('pointerup', () => { if (drag && moved) saveSettingsDebounced(); drag = null; });
+fab.addEventListener('pointerup', () => { if (drag && moved) HOST.save(); drag = null; });
 fab.addEventListener('pointercancel', () => { drag = null; });
 fab.addEventListener('click', () => { if (!moved) open(); });
 
 // ---------- экраны ----------
 
 function switchLang(l) {
-    s.lang = l; setLang(l); saveSettingsDebounced();
+    s.lang = l; setLang(l); HOST.save();
     fab.title = tr('Итоги года', 'Year in review');
 }
 
@@ -83,21 +85,21 @@ function open() {
     root.hidden = false;
     R ? screenReady() : screenStart();
 }
-function close() { cancelled = true; root.hidden = true; root.innerHTML = ''; clearTimeout(timer); }
+function close() { cancelled = true; root.hidden = true; root.innerHTML = ''; root.style.background = ''; nav = null; clearTimeout(timer); }
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const frame = html => { root.innerHTML = `<button class="swr-x" type="button" aria-label="${tr('Закрыть', 'Close')}"><i class="fa-solid fa-xmark"></i></button><div class="swr-page">${html}</div>`; root.querySelector('.swr-x').onclick = close; };
+const frame = html => { root.style.background = ''; nav = null; root.innerHTML = `<button class="swr-x" type="button" aria-label="${tr('Закрыть', 'Close')}"><i class="fa-solid fa-xmark"></i></button><div class="swr-page">${html}</div>`; root.querySelector('.swr-x').onclick = close; };
 
 function screenStart() {
     const now = new Date(), y = now.getFullYear(), jan = now.getMonth() === 0; // в январе подводят итоги прошлого года
     frame(`<h1>${tr('Итоги', 'Wrapped')} ${jan ? y - 1 : y}</h1><span class="swr-ver">SLAYwrapped ${VERSION}</span>
 <p>${tr('Посчитаем все твои чаты за год. Всё считается здесь, на твоём устройстве, модель не участвует и наружу ничего не уходит.', 'We will count all your chats for the year. Everything is counted here, on your device. No model is involved and nothing leaves it.')}</p>
-<label>Язык / Language<select id="swr_l"><option value="ru">Русский</option><option value="en">English</option></select></label>
+${HOST.lang ? '' : '<label>Язык / Language<select id="swr_l"><option value="ru">Русский</option><option value="en">English</option></select></label>'}
 ${lang() === 'ru' ? '<label>Как к тебе обращаться<select id="swr_g"><option value="f">Ты написала</option><option value="m">Ты написал</option></select></label>' : ''}
 <label>${tr('Какой год', 'Which year')}<select id="swr_y"><option>${y}</option><option>${y - 1}</option></select></label>
 <details><summary>${tr('Думалки и теги', 'Thinking blocks and tags')}</summary>
 <p class="swr-fine">${tr('Блоки в нестандартных тегах (&lt;thinking&gt;, трекеры) не считаются сами. Если нужно уточнить, перечисли теги через запятую.', 'Blocks in non-standard tags (&lt;thinking&gt;, trackers) are skipped automatically. To adjust that, list tags separated by commas.')}</p>
-<label>${tr('Точно думалка или трекер, вырезать', 'Definitely thinking or a tracker, cut it')}<input id="swr_skip" placeholder="thinking, notebook"></label>
+<label>${tr('Точно думалка или трекер, вырезать', 'Definitely thinking or a tracker, cut it')}<input id="swr_skip" placeholder="thinking, analysis"></label>
 <label>${tr('Здесь лежит проза, не вырезать', 'This holds prose, keep it')}<input id="swr_keep" placeholder="story"></label>
 </details>
 <details id="swr_hd"><summary id="swr_hs"></summary>
@@ -109,11 +111,11 @@ ${lang() === 'ru' ? '<label>Как к тебе обращаться<select id="s
 <button class="swr-alt" id="swr_old" hidden></button>
 <button class="swr-link" id="swr_forget" hidden></button>`);
     const lSel = root.querySelector('#swr_l');
-    lSel.value = lang();
+    if (lSel) lSel.value = lang();
     // экран рисуется заново на новом языке: то, что уже введено, сначала запоминаем
-    lSel.onchange = () => { keep(); switchLang(lSel.value); screenStart(); };
+    if (lSel) lSel.onchange = () => { keep(); switchLang(lSel.value); screenStart(); };
     // помощники: список карточек с галочками. Первая догадка по имени видна и снимается одним нажатием
-    const cards = ourChars().map(c => ({ key: String(c.avatar).replace(/\.[^.]+$/, ''), name: c.name || c.avatar })).sort((a, b) => a.name.localeCompare(b.name));
+    const cards = (HOST.cards ? HOST.cards() : ourChars().map(c => ({ key: String(c.avatar).replace(/\.[^.]+$/, ''), name: c.name || c.avatar }))).sort((a, b) => a.name.localeCompare(b.name));
     if (!Array.isArray(s.helpers)) s.helpers = cards.filter(c => HELPER_GUESS.test(c.name)).map(c => c.key);
     const picked = new Set(s.helpers.filter(k => cards.some(c => c.key === k)));
     const hl = root.querySelector('#swr_hl'), hf = root.querySelector('#swr_hf'), hs = root.querySelector('#swr_hs');
@@ -141,7 +143,7 @@ ${lang() === 'ru' ? '<label>Как к тебе обращаться<select id="s
         old.textContent = tr(`Открыть подсчёт от ${ago(c.at)}`, `Open the count from ${ago(c.at)}`) + (stale ? tr(' (старая версия, лучше пересчитать)', ' (older version, better recount)') : '');
         forget.hidden = false;
         forget.textContent = tr('Удалить сохранённый подсчёт', 'Delete the saved count');
-        forget.onclick = async () => { try { await localforage.removeItem(cacheKey(+ySel.value)); } catch { /* нечего удалять */ } old.hidden = forget.hidden = true; };
+        forget.onclick = async () => { try { await HOST.cache.del(cacheKey(+ySel.value)); } catch { /* нечего удалять */ } old.hidden = forget.hidden = true; };
         // шутки написаны на одном языке: если язык сменили, старый ответ шутника не показываем
         old.onclick = () => { R = c.R; joker = { ...NO_JOKER, ...(c.joker || {}) }; screenReady(); };
     };
@@ -151,7 +153,7 @@ ${lang() === 'ru' ? '<label>Как к тебе обращаться<select id="s
         s.skipTags = root.querySelector('#swr_skip').value;
         s.keepTags = root.querySelector('#swr_keep').value;
         s.helpers = [...picked];
-        saveSettingsDebounced();
+        HOST.save();
     };
     root.querySelector('#swr_run').onclick = () => { keep(); screenCount(+root.querySelector('#swr_y').value); };
 }
@@ -204,19 +206,46 @@ async function rerollPic(k, fig) {
         if (!await warmOne(c.url)) continue;
         pics[k] = c;
         fig.querySelector('.ph').style.backgroundImage = `url('${small.get(c.url) || c.url}')`;
-        fig.querySelector('figcaption').textContent = (c.rnd ? tr('наугад: ', 'random: ') : '') + c.name.replace(/\s+/g, ' ').trim();
+        fig.querySelector('figcaption').textContent = (c.rnd ? tr('рандом: ', 'random: ') : '') + c.name.replace(/\s+/g, ' ').trim();
+        fig.classList.add('blurred'); // что на новой картинке, тоже неизвестно
         break;
     }
     fig.classList.remove('busy');
 }
-const story = () => { const j = jk(); return buildSlides(R, { gender: s.gender, slots: j.slots, archetype: j.archetype, lines: j.lines, pics }); };
+// образы персоны года: разные файлы аватарок бывают одной картинкой. Сравниваем уменьшенные до 9×8 копии и склеиваем похожие
+let looks = [];
+async function lookHash(u) {
+    const res = await fetch(u);
+    if (!res.ok) throw new Error(res.status);
+    const bmp = await createImageBitmap(await res.blob());
+    const cv = document.createElement('canvas'); cv.width = 9; cv.height = 8;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(bmp, 0, 0, 9, 8); bmp.close?.();
+    const d = g.getImageData(0, 0, 9, 8).data, px = i => d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11, bits = [];
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits.push(px(y * 9 + x) > px(y * 9 + x + 1));
+    return bits;
+}
+async function pickLooks() {
+    const out = [];
+    if (R.persona?.looks?.length && HOST.personaFace) for (const [file, n] of R.persona.looks) {
+        const url = HOST.personaFace(file);
+        let h;
+        try { h = await lookHash(url); } catch { continue; } // аватарку удалили
+        const same = out.find(x => x.h.filter((b, i) => b !== h[i]).length <= 8);
+        if (same) same.n += n; else out.push({ h, url, n });
+    }
+    looks = out.sort((a, b) => b.n - a.n).map(({ url, n }) => ({ url, n }));
+}
+const story = () => { const j = jk(); return buildSlides(R, { gender: s.gender, slots: j.slots, archetype: j.archetype, lines: j.lines, pics, looks, noSwipes: HOST.noSwipes, place: HOST.place }); };
 
 let runId = 0;
 async function screenCount(year) {
     cancelled = false;
     const my = ++runId; // закрыли и запустили заново: прошлый подсчёт должен тихо остановиться
-    const WAIT = tr(['Считаем твои грехи', 'Пересчитываем тире', 'Ищем запах озона', 'Открываем форточку', 'Опрашиваем свидетелей', 'Считаем кивки'],
-        ['Counting your sins', 'Recounting the em dashes', 'Sniffing for ozone', 'Opening a window', 'Questioning witnesses', 'Counting the nods']);
+    const WAIT = tr(['Считаем твои грехи', 'Пересчитываем тире', 'Ищем запах озона', 'Открываем форточку', 'Опрашиваем свидетелей', 'Считаем кивки',
+        'Ощущаем возвращение домой', 'Белим костяшки пальцев', 'Это был не подсчёт, это было наблюдение', 'Господи, ты это читаешь?', 'Раскайфовываемся'],
+        ['Counting your sins', 'Recounting the em dashes', 'Sniffing for ozone', 'Opening a window', 'Questioning witnesses', 'Counting the nods',
+        'Feeling like coming home', 'Whitening our knuckles', 'It wasn\'t a count, it was an observation', 'God, are you reading this?', 'Coming down from the high']);
     frame(`<h1 id="swr_w">${WAIT[0]}</h1><div class="swr-bar"><i></i></div><p id="swr_p">${tr('Собираем список чатов…', 'Collecting the chat list…')}</p>`);
     const bar = root.querySelector('.swr-bar i'), p = root.querySelector('#swr_p'), w = root.querySelector('#swr_w');
     let n = 0;
@@ -224,7 +253,7 @@ async function screenCount(year) {
     const back = `<button class="swr-go" id="swr_back">${tr('Назад', 'Back')}</button>`;
     try {
         const res = await runCount({
-            year, skip: s.skipTags, keep: s.keepTags, hideTop: s.helpers || [], light: LIGHT, isCancelled: () => cancelled || my !== runId,
+            year, skip: s.skipTags, keep: s.keepTags, hideTop: s.helpers || [], light: LIGHT, source: HOST.source, tokens: HOST.tokens, isCancelled: () => cancelled || my !== runId || !root.isConnected,
             onList: (i, all) => { bar.style.width = i / all * 100 + '%'; p.textContent = tr(`Ищем чаты: карточка ${i} из ${all}`, `Looking for chats: card ${i} of ${all}`); },
             onProgress: (i, all) => { bar.style.width = i / all * 100 + '%'; p.textContent = tr(`Чат ${i} из ${all}`, `Chat ${i} of ${all}`); },
         });
@@ -244,16 +273,16 @@ async function screenCount(year) {
 function screenReady() {
     const joker = jk(), ok = !!joker.slots.length || !!Object.keys(joker.lines || {}).length, own = joker.slots.filter(x => !x.auto).length, re = Object.keys(joker.lines || {}).length;
     frame(`<h1>${tr('Готово', 'Done')}</h1>
-<p>${tr(`${fmt(R.total)} сообщений, ${R.files} файлов, ${R.sec} сек.`, `${fmt(R.total)} messages, ${R.files} files, ${R.sec} sec.`)}${ok ? tr(` Шутник написал слайдов: ${own} из 6${joker.auto ? `, ещё ${joker.auto} собрано из цифр без шутки` : ''}, переписал подписей: ${re}.${joker.asked > 1 ? ' Понадобилось два запроса.' : ''}`, ` The host wrote ${own} of 6 slides${joker.auto ? `, ${joker.auto} more built from the numbers without a joke` : ''}, and rewrote ${re} captions.${joker.asked > 1 ? ' It took two requests.' : ''}`) : ''}</p>
+<p>${tr(`${fmt(R.total)} сообщений, ${R.files} файлов, ${R.sec} сек.`, `${fmt(R.total)} messages, ${R.files} files, ${R.sec} sec.`)}${R.failed ? tr(` Не удалось прочитать чатов: ${R.failed}.`, ` Chats that could not be read: ${R.failed}.`) : ''}${R.skipped ? tr(` Чатов из прошлых лет не читали: ${R.skipped}.`, ` Chats from earlier years left unread: ${R.skipped}.`) : ''}${ok ? tr(` Шутник написал слайдов: ${own} из 6${joker.auto ? `, ещё ${joker.auto} собрано из цифр без шутки` : ''}, переписал подписей: ${re}.${joker.asked > 1 ? ' Понадобилось два запроса.' : ''}`, ` The host wrote ${own} of 6 slides${joker.auto ? `, ${joker.auto} more built from the numbers without a joke` : ''}, and rewrote ${re} captions.${joker.asked > 1 ? ' It took two requests.' : ''}`) : ''}</p>
 ${R.helpers?.length ? `<p class="swr-fine">${tr('Вне рейтингов, как помощник', 'Off the rankings, as a helper')}: ${R.helpers.map(h => `${esc(h.name)} (${fmt(h.y)})`).join(', ')}.</p>` : ''}
 ${R.cutTags.length ? `<p class="swr-fine">${tr('Не считались теги', 'Tags that were skipped')}: ${R.cutTags.map(([k, n]) => `${esc(k)} (${n})`).join(', ')}. ${tr('Если здесь твоя проза, укажи тег при новом подсчёте.', 'If your prose lives in one of them, name the tag on the next count.')}</p>` : ''}
 ${joker.why?.length ? `<details><summary>${tr('Что шутник не осилил', 'What the host could not manage')}: ${joker.why.length}</summary><p class="swr-fine">${joker.why.map(esc).join('<br>')}</p></details>` : ''}
-<label>Язык / Language<select id="swr_rl"><option value="ru">Русский</option><option value="en">English</option></select></label>
+${HOST.lang ? '' : '<label>Язык / Language<select id="swr_rl"><option value="ru">Русский</option><option value="en">English</option></select></label>'}
 <button class="swr-go" id="swr_show">${tr('Смотреть', 'Watch')}</button>
 <button class="swr-alt" id="swr_joke">${ok ? tr('Позвать шутника ещё раз', 'Call the host again') : tr('Позвать шутника', 'Call the host')}</button>
 <button class="swr-alt" id="swr_new">${tr('Посчитать заново', 'Count again')}</button>`);
     // пока человек читает экран, выбираем картинки для альбома и ужимаем портреты
-    const prep = pickPics().then(() => warmFaces(story().html)).catch(e => console.warn('[SLAYwrapped] картинки', e));
+    const prep = pickPics().then(pickLooks).then(() => warmFaces(story().html)).catch(e => console.warn('[SLAYwrapped] картинки', e));
     const show = root.querySelector('#swr_show');
     show.onclick = async () => {
         show.disabled = true; show.textContent = tr('Готовим картинки…', 'Preparing pictures…');
@@ -262,15 +291,14 @@ ${joker.why?.length ? `<details><summary>${tr('Что шутник не осил
     };
     // язык можно сменить и здесь: цифры те же, пересчитывать не надо
     const rl = root.querySelector('#swr_rl');
-    rl.value = lang();
-    rl.onchange = () => { switchLang(rl.value); screenReady(); };
+    if (rl) { rl.value = lang(); rl.onchange = () => { switchLang(rl.value); screenReady(); }; }
     root.querySelector('#swr_joke').onclick = screenJoker;
     root.querySelector('#swr_new').onclick = () => { R = null; screenStart(); };
 }
 
 function screenJoker() {
     frame(`<h1>${tr('Шутник', 'The host')}</h1>
-<p>${tr('Запрос к модели, которая сейчас подключена в таверне. Чаты она не читает, только эту выжимку. Если каких-то слайдов не хватит, шутник спросит второй раз, уже только про них.', 'A request to the model currently connected in your tavern. It does not read your chats, only this digest. If some slides are missing, the host asks a second time, just for those.')}</p>
+<p>${tr('Запрос к модели, которая сейчас подключена ' + HOST.place[0] + '. Чаты она не читает, только эту выжимку. Если каких-то слайдов не хватит, шутник спросит второй раз, уже только про них.', 'A request to the model currently connected ' + HOST.place[1] + '. It does not read your chats, only this digest. If some slides are missing, the host asks a second time, just for those.')}</p>
 <pre id="swr_folder"></pre>
 <details><summary>${tr('Показать запрос целиком', 'Show the full request')}</summary><pre id="swr_full"></pre></details>
 <label class="swr-c"><input type="checkbox" id="swr_pieces"> ${tr('Добавить кусочки моего текста', 'Add snippets of my own text')}</label>
@@ -281,32 +309,42 @@ function screenJoker() {
 <button class="swr-alt" id="swr_back">${tr('Назад', 'Back')}</button>`);
     const pre = root.querySelector('#swr_folder'), box = root.querySelector('#swr_pieces'), t = root.querySelector('#swr_t'), send = root.querySelector('#swr_send');
     const full = root.querySelector('#swr_full'), lines = Object.fromEntries(Object.entries(baseLines(R, s.gender)).filter(([k, v]) => v && !PRIVATE.has(k)));
-    const show = () => { const folder = buildFolder(R, { pieces: box.checked }); pre.textContent = folder; full.textContent = buildPrompt(folder, { gender: s.gender, tone: t.value, lines }); };
+    const show = () => { const folder = buildFolder(R, { pieces: box.checked, noSwipes: HOST.noSwipes }); pre.textContent = folder; full.textContent = buildPrompt(folder, { gender: s.gender, tone: t.value, lines, app: HOST.name }); };
     t.value = s.tone; show(); box.onchange = show;
     const voice = () => { root.querySelector('#swr_voice').textContent = tr(PERSONAS[t.value].voice, PERSONAS[t.value].voiceEn); };
     voice(); t.onchange = () => { voice(); show(); };
-    root.querySelector('#swr_back').onclick = screenReady;
+    const back = root.querySelector('#swr_back');
+    back.onclick = screenReady;
     send.onclick = async () => {
-        s.tone = t.value; saveSettingsDebounced();
-        send.disabled = true; send.textContent = tr('Шутник думает…', 'The host is thinking…');
+        s.tone = t.value; HOST.save();
+        // модель с размышлениями может думать пару минут: показываем, сколько прошло, и даём отменить
+        let stopped = false;
+        const t0 = Date.now(), think = tr('Шутник думает…', 'The host is thinking…');
+        const clock = setInterval(() => { const sec = Math.round((Date.now() - t0) / 1000); if (send.isConnected) send.textContent = `${think} ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }, 1000);
+        send.disabled = true; send.textContent = think;
+        root.querySelector('#swr_e').textContent = '';
+        back.textContent = tr('Отменить', 'Cancel');
+        back.onclick = () => { stopped = true; try { HOST.stop(); } catch { /* запрос уже закончился */ } };
+        const idle = label => { send.disabled = false; send.textContent = label; back.textContent = tr('Назад', 'Back'); back.onclick = screenReady; };
         try {
-            const r = await askJoker(R, { pieces: box.checked, gender: s.gender, tone: s.tone });
+            const r = await askJoker(R, { pieces: box.checked, gender: s.gender, tone: s.tone, isCancelled: () => stopped, app: HOST.name, noSwipes: HOST.noSwipes, generate: HOST.generate, amountGen: HOST.amountGen?.() });
             joker = { ...r, lang: lang() };
             saveCache();
             // пока модель думала, окно могли закрыть или уйти в сторис: ответ сохранён, экран не трогаем
             if (send.isConnected) screenReady();
         } catch (e) {
-            console.error('[SLAYwrapped]', e);
+            if (!stopped) console.error('[SLAYwrapped]', e);
             if (!send.isConnected) return;
+            if (stopped) { idle(tr('Отправить', 'Send')); return; }
             root.querySelector('#swr_e').textContent = tr(`Шутник не справился: ${e.message || e}. Итоги работают и без него.`, `The host failed: ${e.message || e}. The review works without it.`) + (e.raw ? tr(` Модель прислала: ${e.raw}`, ` The model sent: ${e.raw}`) : '');
-            send.disabled = false; send.textContent = tr('Попробовать ещё раз', 'Try again');
-        }
+            idle(tr('Попробовать ещё раз', 'Try again'));
+        } finally { clearInterval(clock); }
     };
 }
 
 // ---------- сторис ----------
 
-let timer = null;
+let timer = null, nav = null; // nav: листание с клавиатуры, живёт, пока открыты слайды
 const DEBUG = { on: location.search.includes('swrdebug'), still: location.search.includes('swrstill') };
 
 function screenStory() {
@@ -318,9 +356,11 @@ function screenStory() {
     const st = root.querySelector('#swr_st'), prog = st.querySelector('.prog'), ss = [...st.querySelectorAll('.s')];
     prog.innerHTML = ss.map(() => '<i><b></b></i>').join('');
     let cur = -1, outT, progT;
-    const fitAll = () => st.querySelectorAll('[data-fit], .fit').forEach(e => { let z = e.classList.contains('fit') ? 22 : (parseFloat(e.dataset.max) || parseFloat(e.style.fontSize) || 14); e.style.fontSize = z + 'cqw'; while (e.scrollWidth > e.clientWidth && z > 6) e.style.fontSize = (z -= .5) + 'cqw'; });
+    // подгонка меряет вёрстку, это дорого: при смене слайда трогаем только его, а все сразу один раз, когда догрузились шрифты
+    const within = (sel, scope) => { const all = [...st.querySelectorAll(sel)]; return scope ? all.filter(e => scope.contains(e)) : all; };
+    const fitAll = scope => within('[data-fit], .fit', scope).forEach(e => { let z = e.classList.contains('fit') ? 22 : (parseFloat(e.dataset.max) || parseFloat(e.style.fontSize) || 14); e.style.fontSize = z + 'cqw'; while (e.scrollWidth > e.clientWidth && z > 6) e.style.fontSize = (z -= .5) + 'cqw'; });
     // шутка модели может оказаться с длинным словом: уменьшаем, пока не влезет
-    const fitWrap = () => st.querySelectorAll('.slot .say, .slot .quote, .slot .d:not(.split), .slot .big2').forEach(e => { let z = parseFloat(getComputedStyle(e).fontSize) / st.clientWidth * 100; while (e.scrollWidth > e.clientWidth && z > 3.5) e.style.fontSize = (z -= .3) + 'cqw'; });
+    const fitWrap = scope => within('.slot .say, .slot .quote, .slot .d:not(.split), .slot .big2', scope).forEach(e => { let z = parseFloat(getComputedStyle(e).fontSize) / st.clientWidth * 100; while (e.scrollWidth > e.clientWidth && z > 3.5) e.style.fontSize = (z -= .3) + 'cqw'; });
     const shrink = e => { const z = parseFloat(getComputedStyle(e).fontSize) / st.clientWidth * 100; if (z > 2.6) e.style.fontSize = z * .93 + 'cqw'; };
     // подписи ведущего бывают длиннее заготовок: ужимаем текст, пока слайд не влезет по высоте
     // считаем только то, что стоит в потоке: кольца, луна и ленты нарочно вылезают за край
@@ -388,10 +428,13 @@ function screenStory() {
         // полоска прогресса берёт цвет текста слайда, а на слайде со сменой цвета перекрашивается вместе с ним
         const cs = getComputedStyle(el), f2 = cs.getPropertyValue('--f2').trim();
         prog.style.color = cs.color; clearTimeout(progT);
-        if (el.classList.contains('flip') && f2) progT = setTimeout(() => { if (cur === i) prog.style.color = getComputedStyle(el.querySelector('.layer.dup')).color; }, (parseFloat(cs.getPropertyValue('--fd')) || 2.4) * 1000 + 450);
+        // на низком экране слайд уже экрана: поля по бокам красим в цвет слайда, чтобы он выглядел во весь экран
+        const phone = matchMedia('(max-width:600px)').matches;
+        if (phone) root.style.background = cs.backgroundColor;
+        if (el.classList.contains('flip') && f2) progT = setTimeout(() => { if (cur !== i) return; const d = getComputedStyle(el.querySelector('.layer.dup')); prog.style.color = d.color; if (phone) root.style.background = d.backgroundColor; }, (parseFloat(cs.getPropertyValue('--fd')) || 2.4) * 1000 + 450);
         const vd = el.querySelector('.verdict');
         if (vd) { vd.textContent = ''; delete el.dataset.answered; el.querySelectorAll('.opts button').forEach(b => b.classList.remove('pick', 'dim')); }
-        fitAll(); fitWrap(); fitTall(el); // шрифт мог догрузиться позже первого подгона
+        fitAll(el); fitWrap(el); fitTall(el); // шрифт мог догрузиться позже первого подгона
         el.querySelectorAll('.cnt').forEach(countUp);
         arm(true);
     }
@@ -402,7 +445,7 @@ function screenStory() {
         if (fresh) {
             // на альбоме времени вдвое больше: там есть кнопки. Полоска прогресса идёт столько же и начинается заново
             left = 'slow' in ss[cur].dataset ? 15000 : 7500;
-            st.style.setProperty('--dur', left / 1000 + 's');
+            prog.style.setProperty('--dur', left / 1000 + 's'); // на полоске, а не на всей сторис: иначе браузер пересчитывал стили всех слайдов разом
             const bar = prog.children[cur]?.firstChild;
             if (bar) { bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = ''; }
         }
@@ -419,6 +462,14 @@ function screenStory() {
         st.classList.add('paused');
     }
     const resume = () => { if (!timer) arm(false); };
+    // таверну свернули или ушли в другую вкладку: слайды ждут, а не листаются в пустоту
+    const onVis = () => {
+        if (!st.isConnected) { document.removeEventListener('visibilitychange', onVis); return; }
+        if (document.hidden) pause(); else if (!held) resume();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    // с клавиатуры можно пройти и слайд с вопросом, дальше финала листать некуда
+    nav = { next: () => { if (!('final' in ss[cur].dataset)) go(cur + 1); }, prev: () => go(cur - 1) };
     if (DEBUG.on) window.__swrGo = go;
     const pt = e => { const r = st.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100]; };
     const hit = e => {
@@ -436,7 +487,8 @@ function screenStory() {
             if (!ss[cur].dataset.answered) { ss[cur].dataset.answered = 1; setTimeout(() => { delete ss[next - 1].dataset.answered; if (cur === next - 1) go(next, ...p); }, 1100); }
         }
         if (b.dataset.act === 'again') { ss[cur].classList.remove('on'); cur = -1; go(0); }
-        if (b.dataset.act === 'save') saveCard();
+        if (b.dataset.act === 'save') saveCard(b);
+        if (b.dataset.act === 'peek') { b.closest('figure').classList.remove('blurred'); arm(true); } // картинку открыли: время слайда идёт заново
         if (b.dataset.act === 'pic') rerollPic(+b.dataset.k, b.closest('figure')).then(() => arm(true)); // после замены слайд отсчитывает время заново
         return true;
     };
@@ -446,17 +498,33 @@ function screenStory() {
     go(0);
 }
 
-addEventListener('keydown', e => {
-    if (root.hidden) return;
-    if (e.key === 'Escape') close();
-    const zone = root.querySelectorAll('.tap div');
-    if (zone.length && e.key === 'ArrowRight') zone[1].dispatchEvent(new MouseEvent('click', { clientX: innerWidth / 2, clientY: 5 }));
-    if (zone.length && e.key === 'ArrowLeft') zone[0].dispatchEvent(new MouseEvent('click', { clientX: innerWidth / 2, clientY: 5 }));
-});
+// Пока итоги открыты, клавиши до таверны не доходят: её стрелки листают свайпы в чате под итогами, а это лишняя генерация.
+// Слушаем на захвате, раньше обработчиков таверны. Печатать в своих полях это не мешает
+const onKey = e => {
+    if (root.hidden || !root.isConnected) return;
+    e.stopImmediatePropagation();
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (!nav || e.target?.closest?.('input, select, textarea')) return;
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nav.next(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); nav.prev(); }
+};
+addEventListener('keydown', onKey, true);
+globalThis.__swrDispose = () => { cancelled = true; runId++; clearTimeout(timer); removeEventListener('keydown', onKey, true); removeEventListener('resize', placeFab); root.remove(); fab.remove(); };
 
 // ---------- карточка ----------
 
-async function saveCard() {
+// кнопка показывает, что происходит: рисование занимает секунду, а молчаливый отказ выглядит как поломка
+async function saveCard(btn) {
+    if (btn?.dataset.busy) return;
+    const label = btn?.textContent;
+    if (btn) { btn.dataset.busy = 1; btn.textContent = tr('Сохраняю…', 'Saving…'); }
+    try { await drawCard(); if (btn) btn.textContent = label; } catch (e) {
+        console.error('[SLAYwrapped] карточка', e);
+        if (btn) { btn.textContent = tr('Не вышло', 'Failed'); setTimeout(() => { if (btn.isConnected) btn.textContent = label; }, 2500); }
+    } finally { if (btn) delete btn.dataset.busy; }
+}
+
+async function drawCard() {
     const W = 1080, H = 1920, c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d'), m = 80;
@@ -464,12 +532,14 @@ async function saveCard() {
     const ink = '#17171d', bone = '#fff5f9', pepper = '#db2777';
     const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#f472b6'); bg.addColorStop(1, '#f9a8d4');
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+    // в старых браузерах скруглённых прямоугольников на холсте нет: там карточка выйдет с прямыми углами
+    const round = (x, y, w, h, r) => g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h);
+    const rr = (x, y, w, h, r) => { g.beginPath(); round(x, y, w, h, r); };
     rr(m + 26, m + 26, W - 2 * m, H - 2 * m, 54); g.fillStyle = pepper; g.fill();
     rr(m, m, W - 2 * m, H - 2 * m, 54); g.fillStyle = bone; g.fill(); g.lineWidth = 10; g.strokeStyle = ink; g.stroke();
     g.fillStyle = ink;
     const left = m + 70;
-    g.font = '500 36px "Bricolage Grotesque", sans-serif'; g.fillText(tr(`Мой ${card.year} в таверне`, `My ${card.year} in the tavern`), left, m + 120);
+    g.font = '500 36px "Bricolage Grotesque", sans-serif'; g.fillText(tr(`Мой ${card.year} ${HOST.place[0]}`, `My ${card.year} ${HOST.place[1]}`), left, m + 120);
     // подпись SLAY ✦ wrapped справа в той же строке
     g.save(); g.textAlign = 'right';
     g.font = '800 26px "Bricolage Grotesque", sans-serif'; g.fillText('W R A P P E D', W - m - 70, m + 118);
@@ -478,6 +548,9 @@ async function saveCard() {
     g.fillStyle = '#f472b6'; g.translate(W - m - 70 - ww - 22, m + 92); g.beginPath();
     g.moveTo(0, -16); g.bezierCurveTo(2.6, -2.6, 2.6, -2.6, 16, 0); g.bezierCurveTo(2.6, 2.6, 2.6, 2.6, 0, 16); g.bezierCurveTo(-2.6, 2.6, -2.6, 2.6, -16, 0); g.bezierCurveTo(-2.6, -2.6, -2.6, -2.6, 0, -16); g.fill();
     g.restore(); g.fillStyle = ink;
+    // подпись автора маленькими буквами в правом верхнем углу карточки
+    g.save(); g.textAlign = 'right'; g.font = '500 26px "Bricolage Grotesque", sans-serif'; g.fillStyle = '#17171d99';
+    g.fillText('bingo by @wewwajai', W - m - 70, m + 62); g.restore();
     let size = 136; g.font = `800 ${size}px "Bricolage Grotesque", sans-serif`;
     const words = card.title.split(' ');
     while (Math.max(...words.map(l => g.measureText(l).width)) > W - 2 * m - 140 && size > 60) { size -= 4; g.font = `800 ${size}px "Bricolage Grotesque", sans-serif`; }
@@ -491,10 +564,10 @@ async function saveCard() {
         try {
             const im = new Image(); im.src = faceUrl(trio[i].avatar); await im.decode();
             const k = Math.max(w / im.width, h / im.height), sw = w / k, sh = h / k;
-            g.save(); g.beginPath(); g.roundRect(tx, y, w, h, r); g.clip();
+            g.save(); g.beginPath(); round(tx, y, w, h, r); g.clip();
             g.drawImage(im, (im.width - sw) / 2, 0, sw, sh, tx, y, w, h); g.restore();
-        } catch { g.beginPath(); g.roundRect(tx, y, w, h, r); g.fillStyle = '#17171d18'; g.fill(); }
-        g.beginPath(); g.roundRect(tx, y, w, h, r); g.lineWidth = 8; g.strokeStyle = ink; g.stroke();
+        } catch { g.beginPath(); round(tx, y, w, h, r); g.fillStyle = '#17171d18'; g.fill(); }
+        g.beginPath(); round(tx, y, w, h, r); g.lineWidth = 8; g.strokeStyle = ink; g.stroke();
         g.textAlign = 'center'; g.fillStyle = ink;
         g.font = '800 36px "Bricolage Grotesque", sans-serif'; let nm = trio[i].name; while (g.measureText(nm).width > w && nm.length > 3) nm = nm.slice(0, -2) + '…';
         g.fillText(nm, tx + w / 2, top + th + 48);
@@ -512,8 +585,15 @@ async function saveCard() {
     if (card.foot?.[1]) { g.textAlign = 'right'; g.fillText(card.foot[1], W - m - 70, H - m - 60); }
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
     const file = new File([blob], `${tr('итоги', 'wrapped')}-${card.year}.png`, { type: 'image/png' });
-    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch { /* отменили, скачаем */ } }
+    if (HOST.saveFile) { await HOST.saveFile(c, file.name); return; }
+    // «Поделиться» только на телефоне: на компьютере привычнее обычное скачивание. Отменили окно: значит, передумали, файл не навязываем
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); return; } catch (e) { if (e?.name === 'AbortError') return; /* не вышло поделиться: скачаем */ }
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+
+HOST.onOpen?.(open);
+HOST.onLang?.(() => { setLang(HOST.lang()); fab.title = tr('Итоги года', 'Year in review'); if (!root.hidden && !root.querySelector('#swr_st')) (R ? screenReady() : screenStart()); });

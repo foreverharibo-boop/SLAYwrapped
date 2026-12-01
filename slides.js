@@ -18,7 +18,10 @@ const cnt = n => `<span class="cnt" data-to="${n}">${f(n)}</span>`;
 const short = n => String(n).replace(/\s+/g, ' ').trim();
 // названия штампов и видов ООС хранятся по-русски, в английском показе берутся из словаря
 const lab = k => lang() === 'en' ? (EN[k] || k) : k;
-export const faceUrl = avatar => avatar ? `/characters/${encodeURIComponent(avatar).replace(/'/g, '%27')}` : '';
+// адрес портрета: по умолчанию как в таверне, другое приложение подставляет свой через setFace
+let face = avatar => avatar ? `/characters/${encodeURIComponent(avatar).replace(/'/g, '%27')}` : '';
+export const setFace = fn => { if (fn) face = fn; };
+export const faceUrl = avatar => face(avatar);
 const ph = (avatar, cls = 'ph', style = '') => avatar ? `<div class="${cls}" style="background-image:url('${faceUrl(avatar)}');${style}"></div>` : `<div class="${cls} noface" style="${style}"></div>`;
 
 // буквы по одной: каждое слово в своей обёртке, чтобы переносилось только между словами
@@ -46,47 +49,53 @@ function reactions(R, v) {
     const n = Math.round(tolstoy), first = R.people[0], spiky = hi && lo && hi.n / lo.n > 5, others = R.models.length - 1, pics = R.pics?.total || 0, sw = R.rerolls / Math.max(1, R.botCount);
     const pk = R.peakDay, pkx = pk ? Math.round(pk.n / Math.max(1, pk.avg)) : 0;
     const wk = R.weekday?.some(Boolean) ? { max: Math.max(...R.weekday), min: Math.min(...R.weekday), hi: R.weekday.indexOf(Math.max(...R.weekday)), lo: R.weekday.indexOf(Math.min(...R.weekday)) } : null;
-    const ss = R.session && R.session.to - R.session.from >= 60 * 6e4 ? R.session : null;
+    const ss = R.session && R.session.to - R.session.from >= 60 * 6e4 ? R.session : null, ssH = ss ? Math.round((ss.to - ss.from) / 36e5) : 0;
     const tk = R.tokens, tx = tk ? tk.bot / Math.max(1, tk.me) : 0, txn = Math.round(tx);
     const L = {
-        cover: R.charsActive > 40 ? tr('присядь, есть вопросы', 'sit down, there are questions') : tr('скромный год', 'a modest year'),
+        cover: R.charsActive > 40 ? tr('нам нужно поговорить', 'sit down, there are questions') : tr('скромный год', 'a modest year'),
         words: (tolstoy >= 1.5 ? tr(`Это ${n} ${pl(n, ['"Война и мир"', '"Войны и мира"', '"Войн и миров"'], ['', ''])}.`, `That's ${n} copies of War and Peace.`) : tolstoy >= 1 ? tr('Это одна "Война и мир".', "That's one War and Peace.") : tr('Пара хороших рассказов.', 'A couple of decent short stories.'))
-            + tr(` Твоих тут ${f(R.userWords)}, остальное они, пока ты ${v('жала', 'жал')} "продолжи".`, ` ${f(R.userWords)} of them are yours. The rest is them, while you kept hitting "continue".`),
+            + tr(` Твоих тут ${f(R.userWords)}, остальное боты, пока ты ${v('жала', 'жал')} "продолжи".`, ` ${f(R.userWords)} of them are yours. The rest is the bots, while you kept hitting "continue".`),
         quizYes: tr('Ну ещё бы.', 'Obviously.'),
-        quizNo: tr('Ага, сейчас.', 'Yeah, right.'),
-        main: first ? `${f(first.y)} ${p(first.y, 'msg')}` + (first.versions > 1 ? tr(` и ${first.versions} ${p(first.versions, 'ver')} одной карточки. Ты ${v('собирала', 'собирал')} его, как Франкенштейна.`, ` and ${first.versions} versions of the same card. You built this one like Frankenstein.`) : '.') : '',
-        top: R.charsActive > 30 ? tr(`Это уже гарем: ${R.charsActive} ${p(R.charsActive, 'chr')}.`, `That's a harem: ${R.charsActive} characters.`) : R.charsActive < 4 ? tr('Мало кто так верен.', 'Few are this loyal.') : tr(`Всего ${R.charsActive} ${p(R.charsActive, 'chr')}.`, `${R.charsActive} characters in total.`),
+        quizNo: tr('Не-а.', 'Yeah, right.'),
+        main: first ? `${f(first.y)} ${p(first.y, 'msg')}` + (first.versions > 1 ? tr(` и ${first.versions} ${p(first.versions, 'ver')} одной карточки. ` + (first.versions > 10 ? `Ты ${v('собирала', 'собирал')} его, как Франкенштейна.` : 'С любимыми не расставайтесь.'), ` and ${first.versions} versions of the same card. ` + (first.versions > 10 ? 'You built this one like Frankenstein.' : 'Never part with the ones you love.')) : '.') : '',
+        top: R.charsActive > 30 ? tr(`Это уже гарем: ${R.charsActive} ${p(R.charsActive, 'chr')}.`, `That's a harem: ${R.charsActive} characters.`) : R.charsActive < 4 ? tr('Избирательно.', 'Few are this loyal.') : tr(`Всего ${R.charsActive} ${p(R.charsActive, 'chr')}.`, `${R.charsActive} characters in total.`),
+        // имя персоны тут не склоняется: оно стоит в заголовке, а чужие имена («Robin», «Тео») в падеж не поставить
+        persona: R.persona ? tr(`${f(R.persona.n)} ${p(R.persona.n, 'msg')} в этой роли. Вот этот образ ты ${v('носила', 'носил')} чаще всего.`, `${f(R.persona.n)} ${p(R.persona.n, 'msg')} in this role. This is the look you wore most.`) : '',
         night: pct > 30 ? tr('Ты сова.', 'Night owl.') : pct < 10 ? tr('Жаворонок.', 'Early bird.') : tr('Почти режим.', 'Almost a schedule.'),
-        nightSub: pct > 30 ? tr('Это доказано.', 'The numbers agree.') : pct < 10 ? tr('В таверне, серьёзно?', 'In a tavern, seriously?') : tr('Подозрительно нормально.', 'Suspiciously normal.'),
+        nightSub: pct > 30 ? tr('Nuff said.', 'The numbers agree.') : pct < 10 ? tr('В таверне, серьёзно?', 'In a tavern, seriously?') : tr('Подозрительно нормально.', 'Suspiciously normal.'),
         months: (spiky ? tr(`В ${MIN[R.months.indexOf(hi)]} ${f(hi.n)}, в ${MIN[R.months.indexOf(lo)]} ${lo.n}.`, `${MEN[R.months.indexOf(hi)]}: ${f(hi.n)}. ${MEN[R.months.indexOf(lo)]}: ${lo.n}.`) : tr('Ровный год.', 'A steady year.'))
             + tr(` Рекорд: ${R.streak.n} ${p(R.streak.n, 'day')} подряд.`, ` Record: ${R.streak.n} ${p(R.streak.n, 'day')} in a row.`),
         monthsB: spiky ? tr('Ты в порядке?', 'Are you okay?') : tr('Как по расписанию.', 'Like clockwork.'),
-        swipes: sw > .5 ? tr(`Боты старались, ты ${v('листала', 'листал')}.`, 'The bots tried. You swiped.')
+        swipes: sw > .5 ? tr(`Боты старались, ты ${v('свайпала', 'свайпал')}.`, 'The bots tried. You swiped.')
             : sw > .12 ? tr(`Свайп на каждый ${Math.round(1 / sw)}-й ответ. Придирчиво.`, `A swipe for every ${Math.round(1 / sw)} replies. Picky.`)
             : tr(`${v('Святая', 'Святой')}, всё принимаешь.`, 'A saint. You take what you get.'),
-        models: R.models[0] ? tr(`${f(R.models[0][1])} ${p(R.models[0][1], 'reply')}, вы почти семья. `, `${f(R.models[0][1])} ${p(R.models[0][1], 'reply')}, you are basically family. `)
-            + (R.models.length > 5 ? tr(`Было ещё ${others}. Никому не скажу.`, `There were ${others} others. I won't tell.`) : R.models.length === 1 ? tr(v('Однолюбка.', 'Однолюб.'), 'One and only.') : tr(`Было ещё ${others}.`, `There ${others === 1 ? 'was' : 'were'} ${others} more.`)) : '',
+        models: R.models[0] ? tr(`${f(R.models[0][1])} ${p(R.models[0][1], 'reply')}, вы уже как родные. `, `${f(R.models[0][1])} ${p(R.models[0][1], 'reply')}, you are basically family. `)
+            + (R.models.length > 5 ? tr(`Было ещё ${others}. Мы никому не скажем.`, `There were ${others} others. I won't tell.`) : R.models.length === 1 ? tr(v('Однолюбка.', 'Однолюб.'), 'One and only.') : tr(`Было ещё ${others}.`, `There ${others === 1 ? 'was' : 'were'} ${others} more.`)) : '',
         slopModel: tr('Рейтинг нечестный, но ей стыдно.', 'The ranking is unfair, but it is embarrassed anyway.'),
-        ooc: (R.ooc.msgs / Math.max(1, R.ooc.msgs + R.rp.msgs) > .2 ? tr('Ты вообще играешь или руководишь?', 'Are you playing or directing?') : tr('Ты веришь в ботов.', 'You trust your bots.'))
+        ooc: (R.ooc.msgs / Math.max(1, R.ooc.msgs + R.rp.msgs) > .2 ? tr('Ты вообще играешь или ставишь пьесу?', 'Are you playing or staging a play?') : tr('Ты веришь в ботов.', 'You trust your bots.'))
             + tr(` В ООС ${f(R.ooc.words)} ${p(R.ooc.words, 'word')}.`, ` ${f(R.ooc.words)} ${p(R.ooc.words, 'word')} out of character.`),
         praise: (R.ooc.kinds['запреты'] || 0) > (R.ooc.kinds['похвала'] || 0) ? tr('Боты тебя боятся, и правильно делают.', 'The bots fear you, and they should.') : tr(v('Добрая мама.', 'Добрый папа.'), 'A kind parent.'),
         mirror: R.rp.slopRate > R.slopRate ? tr('Посмотри в зеркало.', 'Look in the mirror.') : tr('Ты пишешь чище ботов.', 'You write cleaner than the bots.'),
         stamp: (stampEvery === 1 ? tr('По одному в каждом ответе. ', 'One in every reply. ') : tr(`По одному на каждые ${stampEvery} ${p(stampEvery, 'reply')}. `, `One in every ${stampEvery} ${p(stampEvery, 'reply')}. `))
-            + (R.slopRows[0]?.[0] === 'не X, а Y' ? tr('Это не стиль, а диагноз.', 'This is not a style, it is a diagnosis.') : tr('Твой штамп года.', 'Your cliché of the year.')),
+            + (R.slopRows[0]?.[0] === 'не X, а Y' ? tr('Это не стиль, а диагноз.', 'This is not a style, it is a diagnosis.') : tr('Твой слоп года.', 'Your cliché of the year.')),
         grave: R.grave.length ? tr('Пара сообщений и тишина: ', 'A couple of messages, then silence: ') + R.grave.slice(0, 6).map(g => short(g.name)).join(', ') + '.' : tr(v('Никого не бросила.', 'Никого не бросил.'), 'You dropped no one.'),
         gapKick: tr('Зато к бывшим ты возвращаешься', 'But you do go back to your exes'),
         peak: pk ? tr(`Обычно у тебя ${f(pk.avg)} ${p(pk.avg, 'msg')} в день.`, `You usually write ${f(pk.avg)} ${p(pk.avg, 'msg')} a day.`) + (pkx >= 2 ? tr(` Этот был в ${pkx} ${pl(pkx, ['раз', 'раза', 'раз'], ['', ''])} плотнее.`, ` This one was ${pkx} times busier.`) : '') : '',
         weekLine: wk ? tr(`${f(wk.max)} ${p(wk.max, 'msg')} по ${WDPO[wk.hi]}. По ${WDPO[wk.lo]} ${wk.max / Math.max(1, wk.min) >= 1.6 ? 'почти вдвое ' : ''}меньше: ${f(wk.min)}.`, `${f(wk.max)} ${p(wk.max, 'msg')} on ${WDEN[wk.hi]}s. On ${WDEN[wk.lo]}s, just ${f(wk.min)}.`) : '',
         week: wk ? (wk.hi >= 5 ? tr('Выходные для таверны.', 'Weekends are for the tavern.') : tr(`По ${WDPO[wk.hi]} ты пропадаешь в таверне.`, `On ${WDEN[wk.hi]}s you vanish into the tavern.`)) : '',
-        session: ss ? (ss.night ? tr('Спать? Не, не слышали.', 'Sleep? Never heard of it.') : tr('Целый рабочий день, только в таверне.', 'A full working day, just in the tavern.')) : '',
+        session: ss ? (ss.night ? tr('Сон для слабаков!', 'Sleep? Never heard of it.')
+            // днём по длине: от шести часов рабочий день, от двух подработка, меньше перерыв. Часы те же, что крупно на слайде
+            : ssH >= 6 ? tr('Целый рабочий день, только в таверне.', 'A full working day, just in the tavern.')
+            : ssH >= 2 ? tr('Подработка в таверне.', 'A side gig in the tavern.')
+            : tr('Чисто перерывчик в таверне.', 'Just a quick break in the tavern.')) : '',
         first: tr(`Так начался год. Дальше было ещё ${f(R.total - 1)} ${p(R.total - 1, 'msg')}.`, `That is how the year began. ${f(R.total - 1)} more ${p(R.total - 1, 'msg')} followed.`),
-        smut: tr('Без осуждения.', 'No judgement.'),
+        smut: tr('Не осуждаем.', 'No judgement.'),
         tok: !tk ? '' : tx >= 1.5 ? tr(`Боты отвечают ${txn > tx ? 'почти ' : ''}в ${txn} ${pl(txn, ['раз', 'раза', 'раз'], ['', ''])} длиннее тебя.`, `The bots write ${txn > tx ? 'almost ' : ''}${txn} times as much per reply as you do.`)
             : tx > .67 ? tr('С ботами вы пишете почти поровну.', 'You and the bots write about the same.') : tr('Ты пишешь длиннее ботов. Кто тут кого отыгрывает?', 'You write longer than the bots. Who is playing whom here?'),
         pics: pics ? `${f(pics)} ${p(pics, 'pic')} ` + tr('за год. ', 'this year. ') + (pics > 500 ? tr('Галерея трещит.', 'The gallery is bursting.') : tr('Скромный альбом.', 'A modest album.')) : '',
     };
     const archetype = pct > 30 && R.charsActive > 30 ? tr(v('Роковая сова', 'Роковой филин'), 'Fatal Night Owl') : pct > 30 ? tr(v('Ночная сова', 'Ночной филин'), 'Night Owl')
-        : sw > .4 ? tr(v('Вечная придира', 'Вечный придира'), 'Eternal Nitpicker') : R.charsActive > 30 ? tr('Коллекционер ботов', 'Bot Collector') : tr(v('Тихая верная', 'Тихий верный'), 'Quiet Loyalist');
+        : sw > .4 ? tr(v('Вечная придира', 'Вечный придира'), 'Eternal Nitpicker') : R.charsActive > 30 ? tr('Коллекционер ботов', 'Bot Collector') : tr(v('Тихий омут', 'Тихий омут'), 'Quiet Loyalist');
     return { L, pct, total, archetype };
 }
 
@@ -96,6 +105,7 @@ const SPARKS = {
     num: [[64, 40, 16], [84, 53, 6], [56, 55, 4]],
     opts: [[72, 62, 12], [60, 72, 5], [88, 73, 4]],
     top: [[8, 77, 10], [24, 86, 4.5], [4, 88, 3]],
+    persona: [[84, 9, 7], [92, 16, 3]],
     moon: [[10, 51, 9], [28, 59, 4.5], [6, 63, 3]],
     bars: [[66, 51, 13], [85, 62, 5], [56, 64, 3.5]],
     deck: [[10, 61, 10], [27, 70, 4], [82, 64, 6]],
@@ -109,6 +119,7 @@ const SPARKS = {
     peak: [[82, 74, 9], [72, 80, 4]],
     session: [[80, 68, 9], [68, 76, 4]],
     tok: [[12, 30, 8], [22, 36, 3.5]],
+    rewind: [[78, 18, 12], [66, 27, 5], [88, 31, 3.5]],
 };
 // ширина пузыря: у длинной стороны 88%, у короткой по корню из соотношения, чтобы площадь шла за числом
 const bw = (a, b) => a >= b ? 88 : Math.max(46, Math.round(88 * Math.sqrt(a / Math.max(1, b))));
@@ -134,7 +145,7 @@ function slotHtml(x, i, findAvatar) {
 export function baseLines(R, gender = 'f') { return reactions(R, (a, b) => gender === 'm' ? b : a).L; }
 
 // pics: картинки для альбома, их выбирает и проверяет index.js: [{ name, url, rnd }]
-export function buildSlides(R, { gender = 'f', slots = [], archetype = '', lines: rewrite = {}, pics = [] }) {
+export function buildSlides(R, { gender = 'f', slots = [], archetype = '', lines: rewrite = {}, pics = [], looks = [], noSwipes = false, place = ['в таверне', 'in the tavern'] }) {
     const v = (a, b) => gender === 'm' ? b : a;
     const X0 = reactions(R, v), { pct, total } = X0, X = { ...X0.L, ...rewrite }; // lines: подписи, переписанные ведущим
     const [first, second, third] = R.people;
@@ -152,13 +163,15 @@ export function buildSlides(R, { gender = 'f', slots = [], archetype = '', lines
     const cmp = [['фыркнул', tr(v('фыркнула', 'фыркнул'), 'scoffed')], ['промурлыкал', tr(v('промурлыкала', 'промурлыкал'), 'purred')]];
     const kinds = Object.entries(R.ooc.kinds).sort((a, b) => b[1] - a[1]).slice(0, 5);
     // если штампов в чатах не нашлось, на карточке вместо них свайпы
-    const third3 = R.slopTotal > 0 ? [tr('штампов', 'clichés'), R.slopTotal] : [tr('свайпов', 'swipes'), R.rerolls];
-    const mln = lang() === 'en' ? (total / 1e6).toFixed(1) + 'M' : (total / 1e6).toFixed(1).replace('.', ',') + ' млн';
+    const third3 = R.slopTotal > 0 || noSwipes ? [tr('штампов', 'clichés'), R.slopTotal] : [tr('свайпов', 'swipes'), R.rerolls];
+    // слов меньше миллиона: в тысячах с k («840k», «3,4k»), меньше тысячи просто числом. «0,0 млн» выглядело как ошибка
+    const mln = total >= 995e3 ? (lang() === 'en' ? (total / 1e6).toFixed(1) + 'M' : (total / 1e6).toFixed(1).replace('.', ',') + ' млн')
+        : total >= 1e3 ? (total < 9950 ? dec(total / 1e3, 1) : Math.round(total / 1e3)) + 'k' : f(total);
 
     // итоговая карточка: тройка главных и шесть цифр. Те же данные уходят в сохраняемую картинку
     const trio = R.people.slice(0, 3).map(c => ({ name: short(c.name).split(' ')[0], avatar: c.avatar, y: f(c.y) }));
     const stats = [[tr('персонажей', 'characters'), f(R.charsActive)], [tr('слов', 'words'), mln], [tr('после полуночи', 'after midnight'), pct + '%'], [tr('дней подряд', 'days in a row'), f(R.streak.n)],
-        [tr('свайпов', 'swipes'), f(R.rerolls)], tk ? [tr('токенов в ответе', 'tokens per reply'), f(tk.me)] : [tr('штампов', 'clichés'), f(R.slopTotal)]];
+        noSwipes ? [tr('сообщений', 'messages'), f(R.total)] : [tr('свайпов', 'swipes'), f(R.rerolls)], tk ? [tr('токенов в ответе', 'tokens per reply'), f(tk.me)] : [tr('штампов', 'clichés'), f(R.slopTotal)]];
     const foot = [R.yearWords[0] ? tr('слово года: ', 'word of the year: ') + R.yearWords[0][0] : '', lines ? tr('слопобинго', 'slop bingo') + ' ×' + lines : ''];
 
     const S = [
@@ -168,6 +181,12 @@ export function buildSlides(R, { gender = 'f', slots = [], archetype = '', lines
   ${split(String(R.year), 'cover', 'margin-top:14cqw')}
   <div class="say pop" style="--i:4;margin-top:6cqw;max-width:80%">${R.charsActive} ${p(R.charsActive, 'chr')}.<br>${R.streak.n} ${p(R.streak.n, 'day')} ${tr('подряд', 'in a row')}.</div>
   <div class="push"><span class="pill slam ln" style="--d:3.4s">${esc(X.cover)}</span></div>`, { flip: true }),
+
+        // заставка перед первым сообщением года: пауза без цифр
+        fst?.text && sec('--c:var(--ink);--f:var(--bone)', `
+  ${sp('rewind')}<div class="kick pop">${tr('Отмотаем назад', 'Rewind')}</div>
+  ${split(tr('С чего начался год', 'How the year began'), 'rewind')}
+  <div class="ser pop" style="--i:3;font-size:10cqw;line-height:1;margin-top:4cqw;color:var(--rose)">${tr('Помнишь?', 'Remember?')}</div>`),
 
         fst?.text && sec('--c:var(--bone);--f:var(--ink)', `
   ${sp('first')}<div class="kick pop">${tr('Первое сообщение года', 'First message of the year')}</div>
@@ -184,7 +203,7 @@ export function buildSlides(R, { gender = 'f', slots = [], archetype = '', lines
 
         quiz.length === 3 && sec('--c:var(--ice);--f:var(--ink)', `
   ${sp('opts')}<div class="kick pop">${tr('Вопрос на засыпку', 'Pop quiz')}</div>
-  ${split(tr('Кто главный?', "Who's number one?"), '', 'font-size:17cqw;margin-top:2cqw')}
+  ${split(tr('Кто лучший?', "Who's number one?"), '', 'font-size:17cqw;margin-top:2cqw')}
   <div class="opts">${order.map((c, k) => `<button class="pop" style="--i:${k + 2}" data-a="${c === first ? 1 : 0}">${ph(c.avatar, 'ph arch')}<span>${esc(short(c.name))}</span></button>`).join('')}</div>
   <div class="verdict ser push ln" data-yes="${esc(X.quizYes)}" data-no="${esc(X.quizNo)}"></div>`, { attrs: 'data-lock' }),
 
@@ -210,10 +229,20 @@ export function buildSlides(R, { gender = 'f', slots = [], archetype = '', lines
   ${R.helpers?.length ? `<div class="aside pop" style="--i:6">${tr('вне рейтинга, помощник', 'off the chart, helper')}: ${R.helpers.map(h => `${esc(short(h.name))} · ${f(h.y)}`).join(', ')}</div>` : ''}
   <div class="say pop push ln" style="--i:7">${esc(X.top)}</div>`),
 
+        // персона года: самый частый образ крупно, остальные плиткой с числом сообщений, в последней клетке сколько всего образов
+        R.persona && looks.length && sec('--c:var(--ink);--f:var(--bone)', `
+  ${sp('persona')}<div class="kick pop">${tr('Персона года', 'Persona of the year')}</div>
+  ${split(short(R.persona.name), 'fit', 'margin-top:2cqw')}
+  ${looks.length > 1
+        ? `<div class="wardrobe">${looks.slice(0, 8).map((x, k) => `<div class="ph pop${k ? '' : ' main'}" style="--i:${Math.min(k + 1, 6)};background-image:url('${x.url}')"><small>${f(x.n)}</small></div>`).join('')}<div class="more pop" style="--i:6"><b>${looks.length}</b><span>${pl(looks.length, ['образ', 'образа', 'образов'], ['look', 'looks'])}</span></div></div>`
+        : `<div class="ph arch pop" style="--i:1;flex:1;min-height:0;margin:5cqw 4cqw 0;background-image:url('${looks[0].url}')"></div>`}
+  <div class="say pop push ln" style="--i:7">${esc(X.persona)}</div>`),
+
         pics.length >= 2 && sec('--c:var(--ink);--f:var(--bone)', `
   <div class="kick pop">${tr('Альбом года', 'Album of the year')}</div>
-  <div class="album">${pics.map((c, k) => `<figure class="pop${c.rnd ? ' rnd' : ''}" style="--i:${k + 1};--r:${[-2, 1.5, -1, 2, -1.5, 1][k % 6]}deg"><div class="ph" style="background-image:url('${c.url}')"></div><figcaption>${c.rnd ? tr('наугад: ', 'random: ') : ''}${esc(short(c.name))}</figcaption><button data-act="pic" data-k="${k}" aria-label="${tr('Найти другую', 'Find another')}"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg></button></figure>`).join('')}</div>
-  <div class="say pop ln" style="--i:8;margin-top:4cqw">${esc(X.pics)}</div>`, { cls: 'pics', attrs: 'data-slow' }),
+  <div class="album">${pics.map((c, k) => `<figure class="pop blurred${c.rnd ? ' rnd' : ''}" style="--i:${k + 1};--r:${[-2, 1.5, -1, 2, -1.5, 1][k % 6]}deg"><div class="ph" style="background-image:url('${c.url}')"></div><button class="peek" data-act="peek">${tr('ткни', 'tap')}</button><figcaption>${c.rnd ? tr('рандом: ', 'random: ') : ''}${esc(short(c.name))}</figcaption><button data-act="pic" data-k="${k}" aria-label="${tr('Найти другую', 'Find another')}"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg></button></figure>`).join('')}</div>
+  <div class="say pop ln" style="--i:8;margin-top:4cqw">${esc(X.pics)}</div>
+  <div class="ser pop ln" style="--i:9;font-size:5.4cqw;line-height:1.05;margin-top:1.6cqw">${tr('Понятия не имею, что там. На всякий случай всё заблюрено: ткни, если рядом никого нет.', 'No idea what is in there. Blurred just in case: tap if nobody is watching.')}</div>`, { cls: 'pics', attrs: 'data-slow' }),
 
         sec('--c:var(--ink);--f:var(--bone)', `
   <i class="moon"></i>${sp('moon')}
@@ -232,7 +261,7 @@ export function buildSlides(R, { gender = 'f', slots = [], archetype = '', lines
   <div class="ser pop push ln" style="--i:4;font-size:10cqw;line-height:1">${esc(X.session)}</div>`),
 
         sec('--c:var(--mint);--f:var(--moss);--c2:var(--moss);--f2:var(--mint);--fd:3.2s', `
-  ${sp('bars')}${split(tr('Год как кардиограмма', 'The year as a heartbeat'), '', 'font-size:11cqw')}
+  ${sp('bars')}${split(tr('Актив по месяцам', 'The year as a heartbeat'), '', 'font-size:11cqw')}
   <div class="bars" style="margin-top:6cqw">${R.months.map((m, i) => `<i class="${m.n && m.n < maxM / 8 ? 'lo' : ''}" style="--i:${i};height:${Math.max(1.5, m.n / maxM * 100)}%" data-tip="${tr(MFULL[i], MEN[i])}: ${f(m.n)}"></i>`).join('')}<b class="montip"></b></div>
   <div class="kick pop" style="--i:3;display:flex;justify-content:space-between;margin-top:1.5cqw"><span>${tr('янв', 'jan')}</span><span>${tr('июл', 'jul')}</span><span>${tr('дек', 'dec')}</span></div>
   <div class="push"><div class="say pop ln" style="--i:4">${esc(X.months)}</div><div class="ser pop ln" style="--i:5;font-size:14cqw;line-height:1">${esc(X.monthsB)}</div></div>`, { flip: true }),
@@ -258,9 +287,9 @@ export function buildSlides(R, { gender = 'f', slots = [], archetype = '', lines
   ${split(X.swipes, 'push ln', 'font-size:12cqw')}`),
 
         R.smut?.scenes > 0 && sec('--c:var(--pepper);--f:var(--ink);--c2:var(--ink);--f2:var(--rose);--fd:3.1s', `
-  <div class="kick pop">${tr('Смут года', 'Smut of the year')}</div>
+  <div class="kick pop">${tr('Всякая смута', 'Smut of the year')}</div>
   <div class="d fit" style="margin-top:2cqw">${cnt(R.smut.scenes)}</div>
-  <div class="ser pop" style="--i:1;font-size:13cqw;line-height:.95">${tr(`${pl(R.smut.scenes, ['раз', 'раза', 'раз'], ['', ''])} дошло до постели.`, `${R.smut.scenes === 1 ? 'time' : 'times'} it got steamy.`)}</div>
+  <div class="ser pop" style="--i:1;font-size:13cqw;line-height:.95">${tr(`${pl(R.smut.scenes, ['раз', 'раза', 'раз'], ['', ''])} дошло до горячего.`, `${R.smut.scenes === 1 ? 'time' : 'times'} it got steamy.`)}</div>
   <div class="say pop" style="--i:2;margin-top:4cqw">${tr(`Это ${f(R.smut.msgs)} ${p(R.smut.msgs, 'msg')} с подробностями.`, `That is ${f(R.smut.msgs)} ${p(R.smut.msgs, 'msg')} with details.`)}${R.smut.top.length ? tr(' Чаще всего: ', ' Most often: ') + R.smut.top.map(([n, k]) => `${esc(short(n))} (${k})`).join(', ') + '.' : ''}</div>
   <div class="ser pop push ln" style="--i:3;font-size:13cqw;line-height:1">${esc(X.smut)}</div>`, { flip: true }),
 
@@ -269,7 +298,7 @@ export function buildSlides(R, { gender = 'f', slots = [], archetype = '', lines
   ${split(R.models[0][0], 'fit', 'margin-top:2cqw;color:var(--lemon)')}
   <div class="say pop ln" style="--i:2;margin-top:3cqw">${esc(X.models)}</div>
   ${R.slopTotal > 0 && R.slopModels.length > 1 ? `<div class="slopcard pop push" style="--i:3">
-    <div class="kick">${R.slopModels[0][0] === R.models[0][0] ? tr('И она же самая слоповая', 'And it is the sloppiest too') : tr('А самая слоповая', 'And the sloppiest one')}</div>
+    <div class="kick">${R.slopModels[0][0] === R.models[0][0] ? tr('И она же самая слоповая', 'And it is the sloppiest too') : tr('А самая слопная', 'And the sloppiest one')}</div>
     <div class="d" data-fit style="font-size:13cqw;margin:2cqw 0">${esc(R.slopModels[0][0])}</div>
     <div class="say"><b>${dec(R.slopModels[0][1], 1)}</b> ${tr('штампа на 1000 слов', 'clichés per 1,000 words')}</div>
     <div class="ser ln" style="font-size:6cqw;margin-top:1cqw">${esc(X.slopModel)}</div>
@@ -295,7 +324,7 @@ export function buildSlides(R, { gender = 'f', slots = [], archetype = '', lines
   <div class="half"><div class="kick pop" style="--i:3">${tr('У тебя', 'Yours')}</div><div class="d" style="font-size:30cqw;margin-top:2cqw">${dec(R.rp.slopRate)}</div><div class="ser pop ln" style="--i:4;font-size:12cqw;line-height:1;margin-top:3cqw">${esc(X.mirror)}</div></div>`, { cls: 'mirror' }),
 
         R.slopRows.length > 0 && sec('--c:var(--rose);--f:var(--ink);--c2:var(--ink);--f2:var(--rose);--fd:2.6s', `
-  ${sp('stamp')}<div class="kick pop">${tr('Главный штамп года', 'Cliché of the year')}</div>
+  ${sp('stamp')}<div class="kick pop">${tr('Главный слоп года', 'Cliché of the year')}</div>
   <div class="ser q pop" data-fit data-max="22" style="--i:1;margin-top:4cqw">${esc(lab(R.slopRows[0][0]))}</div>
   <div class="d" style="font-size:34cqw;margin-top:3cqw">${cnt(R.slopRows[0][1])}</div>
   <div class="say pop push ln" style="--i:3">${esc(X.stamp)}</div>`, { flip: true }),
@@ -326,8 +355,8 @@ export function buildSlides(R, { gender = 'f', slots = [], archetype = '', lines
 
         sec('--c:var(--lemon);--f:var(--ink)', `
   <div class="card pop">
-    ${MARK}
-    <div class="kick">${tr(`Мой ${R.year} в таверне`, `My ${R.year} in the tavern`)}</div>
+    <div class="card-top">${MARK}<span class="by">bingo by @wewwajai</span></div>
+    <div class="kick">${tr(`Мой ${R.year} ${place[0]}`, `My ${R.year} ${place[1]}`)}</div>
     <div class="d" data-fit style="font-size:14cqw;margin-top:2cqw">${esc(archetype || X0.archetype)}</div>
     <div class="trio">${trio.map(c => `<div>${ph(c.avatar, 'ph')}<b>${esc(c.name)}</b><small>${c.y}</small></div>`).join('')}</div>
     <dl>${stats.map(([k, n]) => `<div><dt>${k}</dt><dd>${n}</dd></div>`).join('')}</dl>

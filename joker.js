@@ -21,11 +21,11 @@ export function folderPairs(R) {
 }
 
 // Папочка на языке итогов. Слова и имена внутри остаются как в чатах
-export function buildFolder(R, { pieces = false } = {}) {
+export function buildFolder(R, { pieces = false, noSwipes = false } = {}) {
     const en = lang() === 'en', q = en ? ['"', '"'] : ['«', '»'], quote = k => q[0] + k + q[1];
     const L = [
-        en ? `NUMBERS: messages ${R.total}, words ${R.botWords + R.userWords}, characters ${R.charsActive}, at night ${Math.round(R.night / R.total * 100)}%, swipes ${R.rerolls}, clichés ${R.slopTotal}, best streak ${R.streak.n} days${R.smut?.scenes ? ', bed scenes: yes' : ''}`
-            : `ЦИФРЫ: сообщений ${R.total}, слов ${R.botWords + R.userWords}, персонажей ${R.charsActive}, ночью ${Math.round(R.night / R.total * 100)}%, свайпов ${R.rerolls}, штампов ${R.slopTotal}, лучшая серия ${R.streak.n} дн.${R.smut?.scenes ? ', постельные сцены: были' : ''}`,
+        en ? `NUMBERS: messages ${R.total}, words ${R.botWords + R.userWords}, characters ${R.charsActive}, at night ${Math.round(R.night / R.total * 100)}%${noSwipes ? '' : `, swipes ${R.rerolls}`}, clichés ${R.slopTotal}, best streak ${R.streak.n} days${R.smut?.scenes ? ', bed scenes: yes' : ''}`
+            : `ЦИФРЫ: сообщений ${R.total}, слов ${R.botWords + R.userWords}, персонажей ${R.charsActive}, ночью ${Math.round(R.night / R.total * 100)}%${noSwipes ? '' : `, свайпов ${R.rerolls}`}, штампов ${R.slopTotal}, лучшая серия ${R.streak.n} дн.${R.smut?.scenes ? ', постельные сцены: были' : ''}`,
         `${en ? 'TOP' : 'ТОП'}: ${R.people.map(p => `${clip(p.name)} ${p.y}`).join(', ')}`,
     ];
     if (R.perChar.length) L.push(en ? 'SIGNATURE THINGS OF CHARACTERS:' : 'ФИРМЕННЫЕ ВЕЩИ ПЕРСОНАЖЕЙ:', ...R.perChar.map(c => `- ${clip(c.name)}: ${c.ws.map(([w, n]) => `${w} ${n}`).join(', ')}`));
@@ -45,7 +45,7 @@ export const PERSONAS = {
     fluff: { label: 'Любитель флаффа', labelEn: 'Fluff lover', voiceEn: 'melts over everything: finds tenderness and cosiness in the numbers, exclaims "oh, how sweet", hugs with words', voice: 'умиляется всему: ищет в цифрах нежность, уют и трогательность, восклицания «боже, как мило», обнимашки словами' },
     smut: { label: 'Любитель смута', labelEn: 'Smut lover', voiceEn: 'a playful flirt full of innuendo, a raised eyebrow in every line, but no explicit descriptions of sex', voice: 'игривый пошляк с намёками и двусмысленностями, вздёрнутая бровь в каждой фразе, но без прямых описаний секса' },
     gore: { label: 'Любитель жести', labelEn: 'Gore lover', voiceEn: 'a grim chronicler: dark humour, numbers as evidence from a crime scene, dramatic verdicts', voice: 'мрачный хроникёр: чёрный юмор, цифры как улики с места преступления, драматичные приговоры' },
-    wewwa: { label: 'Прогрев от Wewwa', labelEn: 'Wewwa herself', voiceEn: 'the author of the extension hosts it herself: all lowercase, no pathos, no exclamation marks, internet slang (in Russian: «позырь», «навайбкодила», «ну и что это за слоп»), an occasional "xDD" or «ыыы» at the end of a line, blunt but not rude, clichés cause her physical pain, praise is rare and short, she loves numbers and waves them around as proof, the tone of a friend who makes better bots than you and knows it', voice: 'автор расширения ведёт итоги сама: всё строчными буквами, без пафоса и без восклицаний, сетевой сленг («позырь», «навайбкодила», «ну и что это за слоп»), иногда «xDD» или «ыыы» в конце фразы, прямота без грубости, штампы и клише вызывают у неё физическую боль, похвала редкая и короткая, зато цифры она любит и тычет ими как доказательством, тон как у подруги, которая делает бота лучше тебя и это знает' },
+    wewwa: { label: 'Прогрев от Wewwa', labelEn: 'Wewwa herself', voiceEn: 'the author of the extension hosts it herself: all lowercase, no pathos and no exclamation marks, internet slang (in Russian: «чекай», «навайбкодила», «ну и что это за слоп»), sometimes "xDD", "OwO", ":O" or «ыыы» at the end of a line, blunt but not rude, clichés cause her physical pain, praise is rare and short, but she loves numbers and jabs them at you as proof, the tone of a friend who has built more bots than she can count, has seen plenty of other people\'s screenshots and cannot be surprised by anything', voice: 'автор расширения ведёт итоги сама: всё строчными буквами, без пафоса и без восклицаний, сетевой сленг («чекай», «навайбкодила», «ну и что это за слоп»), иногда «xDD», «OwO», «:O» или «ыыы» в конце фразы, прямота без грубости, штампы и клише вызывают у неё физическую боль, похвала редкая и короткая, зато цифры она любит и тычет ими как доказательством, тон как у подруги, которая уже собаку съела на создании ботов, насмотрелась на чужие скрины и её ничем не удивить' },
     mafia: { label: 'Мафиябосс', labelEn: 'Mafia boss', voiceEn: 'a mafia don sums up the year of his "family": characters are people on the payroll, swipes are traitors, dropped bots were "taken care of", everything is about respect, debts and protection. Speaks with dignity, threatens only as a joke', voice: 'дон мафии подводит итоги года своей «семьи»: персонажи это люди на содержании, свайпы это предатели, ботов «убрали», всё через уважение, долги и крышу. Говорит с достоинством, угрозы только в шутку' },
 };
 // в запрос идёт английское описание голоса: сам запрос английский. Русское описание видно человеку на экране
@@ -89,17 +89,19 @@ export function autoSlot(form, R, used = new Set()) {
 }
 // Запрос всегда на английском: модели точнее следуют английским инструкциям. Язык ответа задаётся отдельной строкой,
 // папочка и подписи идут на языке итогов. only: второй заход, просим только формы, которых не хватило; why: что не прошло
-export function buildPrompt(folder, { gender, tone, lines, only = null, why = [], used = [] }) {
+export function buildPrompt(folder, { gender, tone, lines, only = null, why = [], used = [], app = 'SillyTavern' }) {
     const ru = lang() !== 'en';
     const H = ru ? { things: 'ФИРМЕННЫЕ ВЕЩИ', phr: 'ШТАМПЫ ГОДА', call: 'КАК НАЗЫВАЮТ', you: 'ТВОИ СЛОВЕЧКИ', top: 'ТОП', bits: 'КУСОЧКИ ТЕКСТА' }
         : { things: 'SIGNATURE THINGS', phr: 'PHRASES OF THE YEAR', call: 'WHAT THEY CALL YOU', you: 'YOUR CATCHPHRASES', top: 'TOP', bits: 'TEXT SNIPPETS' };
     const out = ru
-        ? `Write every caption, joke and the archetype name in Russian. Address the person informally as «ты», in the ${gender === 'm' ? 'masculine' : 'feminine'} grammatical gender. No AI clichés («не X, а Y», «и это нормально»). The titles «Слово года» and «Главный штамп» are taken, do not use them.`
+        ? `Write every caption, joke and the archetype name in Russian. Address the person informally as «ты», in the ${gender === 'm' ? 'masculine' : 'feminine'} grammatical gender. No AI clichés («не X, а Y», «и это нормально»). The titles «Слово года» and «Главный слоп года» are taken, do not use them.`
         : `Write every caption, joke and the archetype name in English. Address the person as "you". No AI clichés ("not X, but Y", "and that's okay"). The titles "Word of the year" and "Cliché of the year" are taken, do not use them.`;
-    const task = only
+    const task = only && !only.length
+        ? 'Do not fill in any slide forms this time: return "slots" as an empty array.'
+        : only
         ? `Fill in only these slide forms: ${only.join(', ')}. Each exactly once.${why.length ? ` Last time these failed the check: ${why.slice(0, 6).join('; ')}.` : ''}${used.length ? ` These words are already taken by other slides, do not repeat them: ${used.join(', ')}.` : ''}`
         : 'Fill in all six slide forms, each exactly once.';
-    return `This is an automatic "evidence folder" on one person's roleplay chats in SillyTavern over a year, for a year-in-review in the spirit of Spotify Wrapped. Some of the evidence is junk: the script does not understand meaning, so ignore function words and adverbs. You do not know who these characters are or what happened between them, so do not invent a plot.
+    return `This is an automatic "evidence folder" on one person's roleplay chats in ${app} over a year, for a year-in-review in the spirit of Spotify Wrapped. Some of the evidence is junk: the script does not understand meaning, so ignore function words and adverbs. You do not know who these characters are or what happened between them, so do not invent a plot.
 
 <folder>
 ${folder}
@@ -215,30 +217,51 @@ export function looseParse(text) {
 export async function askJoker(R, opts) {
     const folder = buildFolder(R, opts), base = baseLines(R, opts.gender);
     const lines = Object.fromEntries(Object.entries(base).filter(([k, t]) => t && !PRIVATE.has(k)));
-    const ctx = SillyTavern.getContext();
-    if (typeof ctx.generateRawData !== 'function' || typeof ctx.extractMessageFromData !== 'function') throw new Error(tr('эта версия SillyTavern слишком старая для шутника, обнови таверну', 'this SillyTavern version is too old for the host, please update'));
+    // запрос к модели: у таверны свой, у другого приложения его даёт opts.generate(prompt, limit) и возвращает готовый текст
+    const own_ = !!opts.generate, ctx = own_ ? null : SillyTavern.getContext();
+    if (!own_ && (typeof ctx.generateRawData !== 'function' || typeof ctx.extractMessageFromData !== 'function')) throw new Error(tr('эта версия SillyTavern слишком старая для шутника, обнови таверну', 'this SillyTavern version is too old for the host, please update'));
     // напрямую, без чистки таверны: регулярки и обрезка имён рассчитаны на сообщения чата и портят JSON.
-    // запас большой: модели с размышлением тратят часть ответа на него
-    // у облачных моделей лимит большой: размышления съедают его раньше, чем начнётся JSON. У локальных он отнимается от контекста
+    // Лимит ответа: свой у человека не занижаем. Он подобран под его модель, а размышления берут долю именно от него:
+    // у модели с большой думалкой он большой, и если его срезать, на сам JSON ничего не останется.
+    // Маленький лимит поднимаем до запаса на ответ. Если модель такого размера не принимает, повторяем с лимитом человека
+    const cloud = own_ || ctx.mainApi === 'openai', own = own_ ? 0 : Math.max(0, +(cloud ? ctx.chatCompletionSettings?.openai_max_tokens : opts.amountGen) || 0);
+    let limit = Math.max(own, cloud ? 8000 : 3000);
+    const stopped = () => !!opts.isCancelled?.();
+    const send = prompt => own_ ? opts.generate(prompt, limit) : ctx.generateRawData({ prompt, responseLength: limit });
+    const gen = async prompt => {
+        try { return await send(prompt); } catch (e) {
+            if (stopped() || limit <= own || own < 1500) throw e;
+            console.warn('[SLAYwrapped] запрос с поднятым лимитом не прошёл, повторяем с лимитом из пресета', e);
+            limit = own;
+            return await send(prompt);
+        }
+    };
     const pairs = folderPairs(R), why = [], whyEn = [];
     const ask = async more => {
-        const raw = await ctx.generateRawData({ prompt: buildPrompt(folder, { ...opts, ...more }), responseLength: ctx.mainApi === 'openai' ? 12000 : 3000 });
-        const fin = String(raw?.choices?.[0]?.finish_reason ?? raw?.stop_reason ?? raw?.candidates?.[0]?.finishReason ?? '');
-        const text = ctx.extractMessageFromData(raw);
+        const raw = await gen(buildPrompt(folder, { ...opts, ...more }));
+        const fin = own_ ? '' : String(raw?.choices?.[0]?.finish_reason ?? raw?.stop_reason ?? raw?.candidates?.[0]?.finishReason ?? '');
+        const text = own_ ? raw : ctx.extractMessageFromData(raw);
         console.debug('[SLAYwrapped] ответ модели', text);
         const data = looseParse(String(text || ''));
         return { text, data, cut: /length|max_tokens/i.test(fin), slots: validSlots(data.slots, folder, pairs, why, whyEn), lines: validLines(data.lines, lines) };
     };
-    const first = await ask({ lines });
+    // Большой ответ модель пишет долго, и на телефоне соединение за это время иногда рвётся.
+    // Тогда просим заново и покороче: только слайды, а подписи отдельным вторым запросом ниже
+    let first;
+    try { first = await ask({ lines }); } catch (e) {
+        if (stopped()) throw e;
+        console.warn('[SLAYwrapped] первый запрос не прошёл, пробуем короче', e);
+        try { first = await ask({ lines: null }); } catch { throw e; }
+    }
     if (!String(first.text || '').trim()) throw new Error(tr('модель ничего не ответила, проверь подключение', 'the model returned nothing, check the connection'));
     let { slots } = first, good = first.lines, cutOff = first.cut, asked = 1;
     const total = first.data.slots?.length || 0, archetype = String(first.data.archetype?.name || '').slice(0, 24);
     // второй заход: только за формами, которых не хватило, и за подписями, если их пришло меньше половины
     const missing = FORMS.filter(f => !slots.some(x => x.form === f)), needLines = Object.keys(good).length < Object.keys(lines).length / 2;
-    if ((missing.length || needLines) && opts.retry !== false) {
+    if ((missing.length || needLines) && opts.retry !== false && !stopped()) {
         try {
             const usedWords = slots.flatMap(x => [x.word, x.a?.[0], x.b?.[0], ...(x.items || []).flatMap(i => Array.isArray(i) ? [i[0]] : (i.words || []).map(w => w[0]))]).filter(Boolean);
-            const second = await ask({ lines: needLines ? lines : null, only: missing.length ? missing : ['list'], why: [...new Set(whyEn)], used: [...new Set(usedWords)].slice(0, 30) });
+            const second = await ask({ lines: needLines ? lines : null, only: missing, why: [...new Set(whyEn)], used: [...new Set(usedWords)].slice(0, 30) });
             asked = 2;
             for (const x of second.slots) if (!slots.some(y => y.form === x.form)) slots.push(x);
             good = { ...second.lines, ...good };
@@ -254,7 +277,7 @@ export async function askJoker(R, opts) {
     }
     slots = FORMS.flatMap(f => slots.filter(x => x.form === f));
     const text = first.text, data = first.data;
-    if (cutOff) why.unshift(tr('ответ оборвался на лимите длины: модель потратила его на размышления', 'the reply was cut off at the length limit: the model spent it on thinking'));
-    if (!slots.some(x => !x.auto) && !Object.keys(good).length) { const e = new Error(cutOff ? tr('ответ оборвался раньше, чем модель дошла до слайдов. Убавь или выключи размышления у модели и попробуй ещё раз', 'the reply was cut off before the model reached the slides. Lower or turn off its thinking and try again') : tr('ни один слайд не прошёл проверку', 'not a single slide passed the check')); e.raw = String(text).slice(0, 400); throw e; }
+    if (cutOff) why.unshift(tr(`ответ оборвался на лимите длины (${limit} токенов): модель потратила его на размышления`, `the reply was cut off at the length limit (${limit} tokens): the model spent it on thinking`));
+    if (!slots.some(x => !x.auto) && !Object.keys(good).length) { const e = new Error(cutOff ? tr(`ответ оборвался раньше, чем модель дошла до слайдов: лимит ответа ${limit} токенов ушёл на размышления. Подними лимит ответа в пресете или убавь размышления и попробуй ещё раз`, `the reply was cut off before the model reached the slides: the ${limit}-token reply limit went to thinking. Raise the reply limit in your preset or lower the thinking, then try again`) : tr('ни один слайд не прошёл проверку', 'not a single slide passed the check')); e.raw = String(text).slice(0, 400); throw e; }
     return { slots, asked, auto, missing: FORMS.filter(f => !slots.some(x => x.form === f)), dropped: Math.max(0, total - slots.length), archetype, lines: good, linesAll: Object.keys(lines).length, why: FORMS.some(f => !slots.some(x => x.form === f)) || cutOff ? [...new Set(why)].slice(0, 12) : [] }; // причины нужны, только если чего-то так и не хватило
 }

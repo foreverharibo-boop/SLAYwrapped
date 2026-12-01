@@ -5,7 +5,7 @@ import { SLOP, STOP, TICS, VERBS, KINDS } from './data.js';
 // английские служебные слова: без них у англоязычных чатов словом года выходит «that»
 const STOP_EN = 'that this with from have they them their there then than what when where which while were been being would could should will your yours into onto over under about after before again just like only even still also back down more most much some such very well here him his her hers she the and but not you for are was had has its our out off too who whom whose why how any all can did does doing done each few both own same other another these those through until upon without within against between because during himself herself itself myself yourself themselves something anything nothing everything someone anyone maybe really quite rather though although almost already always never ever once know knew think thought said says tell told make made take took come came going gone want wanted look looked looking around away across along toward towards enough didn doesn don wasn weren isn aren couldn wouldn shouldn hadn hasn haven won'.split(' ');
 // служебное, что не бывает «фирменной вещью» персонажа: союзы, числительные, обороты
-const STOP_MORE = 'чтоб чтобы будто словно самом деле сторону стороны сторона раза разу сотня сотни тысяча тысячи тысяч двести триста четыреста пятьсот шестьсот семьсот восемьсот девятьсот двадцать тридцать сорок пятьдесят шестьдесят семьдесят восемьдесят девяносто одиннадцать двенадцать тринадцать четырнадцать пятнадцать шестнадцать семнадцать восемнадцать девятнадцать четыре пять шесть семь восемь девять десять полтора несколько тире кавычки кавычках ботов бота боты промпт промпта ролевая ролевую ролевой'.split(' ');
+const STOP_MORE = 'которое которого котором которому которым которыми которую такого такую себе чего чему кого кому слишком вместо около возле вокруг против ради сквозь внутри снаружи конечно никто ничто нечто кто-то где-то когда-то какой-то какая-то какие-то такой-то немного много мало больше меньше лучше хуже самое самая самые самого самой одни одного одной одном другое другие другого другую каждый каждая каждое каждого чтоб чтобы будто словно самом деле сторону стороны сторона раза разу сотня сотни тысяча тысячи тысяч двести триста четыреста пятьсот шестьсот семьсот восемьсот девятьсот двадцать тридцать сорок пятьдесят шестьдесят семьдесят восемьдесят девяносто одиннадцать двенадцать тринадцать четырнадцать пятнадцать шестнадцать семнадцать восемнадцать девятнадцать четыре пять шесть семь восемь девять десять полтора несколько тире кавычки кавычках ботов бота боты промпт промпта ролевая ролевую ролевой'.split(' ');
 // слова, которые стоят после запятой в конце реплики, но обращением не являются
 const NOT_NAME = new Set('кстати пожалуйста похуй конечно наверное значит короче ладно правда например впрочем наоборот спасибо блять блин честно слушай смотри знаешь понимаешь видишь говорю думаю никогда всегда сейчас потом тоже вообще просто серьёзно серьезно реально типа давай хорошо плохо нормально вместе сегодня завтра вчера здесь быстро медленно тихо однако может возможно пожалуй собственно кажется точно именно наконец привет пока прости извини спокойно босиком наверняка вроде походу нахуй нахер пиздец жесть понял поняла ясно господи боже чёрт черт дальше снова опять слегка немного чуть совсем почти даже разве неужели вдруг теперь тогда иногда обычно пополам навсегда надолго заранее сразу стоп стой стойте тормози погоди подожди постой хватит тихо тише молчи забей остынь проехали please though anyway anyways right okay yeah sure maybe really actually honestly seriously listen look wait stop come fine well then here there today tonight again already always never sorry thanks hello alright either instead somehow sometimes apparently obviously exactly indeed perhaps probably alone anymore before done none else twice once more less somewhere anywhere nowhere everyone someone anyone tomorrow yesterday closer harder faster slower deeper gone true sure enough'.split(' '));
 const stop = new Set(STOP.split(/\s+/).concat(STOP_EN, STOP_MORE));
@@ -45,21 +45,46 @@ const snip = (t, n) => { t = t.replace(/\s+/g, ' ').trim(); return t.length > n 
 // Живой текст ответа: думалки, трекеры и прочие блоки не считаются.
 // Обычная разметка снимается, а всё в нестандартных тегах (<thinking>, <log>, <hud>…) выбрасывается целиком.
 const HTML = new Set('div span b i u s em strong small p br hr ul ol li img a font h1 h2 h3 h4 h5 h6 table thead tbody tr td th center blockquote code pre sub sup q cite mark'.split(' '));
-// строка думалки это «[МЕТКА…» или «МЕТКА:», просто слово в начале абзаца прозой остаётся
-const LABEL = '(?:0\\.\\s*META|META|CORE|GUARD|MOVE|TIME|LOCATION|VOICE|POV|ANSWER|IMAGE|POSITIONING|OPENER CHECK|CLOSER CHECK|REFLEX SWEEP|SYNTAX CHECK|FIRST IMPULSE|WORD QUARANTINE|SPEECH SHARE|LENSES|EXPLICIT|COUNT|TOOLS)';
+// строка думалки это «[МЕТКА…», «МЕТКА:» или пронумерованный шаг «0. META», просто слово в начале абзаца прозой остаётся
+const OPEN = '\\[\\s*[A-Z]{2,}[A-Z0-9_/&-]*', STEP = '\\d+\\.\\s*[A-Z]{3,}\\b';
 // плюс любая служебная метка латинскими капсами в начале строки: «[STEP 1: …]», «✅ SLOW PACE: …», «**BEAT:**», «CURRENT TURN OUTCOME:».
 // русская проза так не начинается, а пресеты у всех свои, списком их не перечислить
 const CAPS = '[A-Z][A-Z0-9_/&-]*(?: [A-Z0-9_/&-]+){0,4}';
-const THINK = new RegExp(`^\\s*(?:\\[\\s*${LABEL}\\b|${LABEL}(?: [A-Z]+)?:|[-•*✅❌☑🎲\\s]*\\[?\\s*\\**${CAPS}\\**\\s*[:\\]])`, 'u');
+const THINK = new RegExp(`^\\s*(?:${OPEN}|${STEP}|[-•*✅❌☑🎲\\s]*\\[?\\s*\\**${CAPS}\\**\\s*[:\\]])`, 'u');
+// в английском тексте строка «ANNA: привет» это реплика, а не думалка. Там метка капсом считается служебной,
+// только если она в скобках, выделена жирным, идёт после значка или буллета, либо это известное слово вроде PLAN или NOTES
+const KNOWN = '(?:PLAN|PLANNING|THOUGHTS?|THINKING|ANALYSIS|REASONING|NOTES?|STEPS?|CHECK|CHECKLIST|DRAFT|OUTLINE|GOALS?|CONTEXT|SUMMARY|STATUS|TRACKER|BEAT|TONE|STYLE|RULES?|REMINDER|TASK|OUTPUT|INPUT|REVIEW|INTENT|STRATEGY)';
+const THINK_EN = new RegExp(`^\\s*(?:${STEP}|[-•*\\s]*\\[\\s*\\**${CAPS}\\**\\s*[:\\]]|\\s*\\*\\*${CAPS}:?\\*\\*|\\s*[-•✅❌☑🎲]\\s*\\**${CAPS}\\**\\s*:|${KNOWN}(?: [A-Z0-9_/&-]+){0,3}\\s*:)`, 'u');
 const tagList = s => new Set(String(s || '').toLowerCase().split(/[\s,<>/]+/).filter(k => /^[\w-]+$/.test(k)));
 let skipTags = new Set(), keepTags = new Set(), cut = {};
+// Трекеры и панели, свёрстанные обычными тегами: таблицы, блоки кода, div с классом или с оформлением блока
+// (рамка, фон, сетка), такие же span и p. Просто цветной <span> или <font> это реплика, она остаётся.
+// Вырезанное видно на экране «Готово»; тег из поля «не вырезать» остаётся целиком
+const BOX = /(?<![\w-])(?:border|background|box-shadow|grid|flex)[\w-]*\s*:|(?<![\w-])display\s*:\s*(?:flex|grid|inline-block|block|table)|(?<![\w-])(?:position|float)\s*:/i;
+const cutBlocks = t => {
+    if (!/<(?:div|table|pre|code|span|font|p|section)\b/i.test(t)) return t;
+    const drop = k => { inc(cut, k); return ' '; };
+    for (const k of ['table', 'pre', 'code']) if (!keepTags.has(k)) t = t.replace(new RegExp(`<${k}\\b[^>]*>[\\s\\S]*?<\\/${k}\\s*>`, 'gi'), () => drop(k));
+    // div идут от самого вложенного наружу: оформленный вырезается целиком, простой раскрывается
+    if (!keepTags.has('div')) for (let i = 0, hit = true; hit && i < 30; i++) {
+        hit = false;
+        t = t.replace(/<div\b([^>]*)>((?:(?!<div\b)[\s\S])*?)<\/div\s*>/gi, (m, attrs, inner) => { hit = true; return /\bclass\s*=/i.test(attrs) || BOX.test(attrs) ? drop('div') : ' ' + inner + ' '; });
+    }
+    return t.replace(/<(span|font|p|section)\b([^>]*)>[\s\S]*?<\/\1\s*>/gi, (m, tag, attrs) => BOX.test(attrs) && !keepTags.has(tag.toLowerCase()) ? drop(tag.toLowerCase()) : m);
+};
+const HTML_RE = new RegExp(`<\\/?(${[...HTML].join('|')})\\b[^>]*>`, 'gi');
 export const norm = t => {
     t = t.replace(/\u2800/g, ' ').replace(/```[\s\S]*?```/g, ' ');
     const end = t.search(/<\/(?:think|thinking|reasoning)>/i), open = t.search(/<(?:think|thinking|reasoning)\b/i);
     if (end >= 0 && (open < 0 || open > end)) t = t.slice(t.indexOf('>', end) + 1); // начало думалки срезано, остался только конец
+    t = cutBlocks(t);
+    // обычный тег, который человек сам велел вырезать
+    for (const k of skipTags) if (HTML.has(k)) t = t.replace(new RegExp(`<${k}\\b[^>]*>[\\s\\S]*?<\\/${k}\\s*>`, 'gi'), () => { inc(cut, k); return ' '; });
+    // обычная разметка снимается первой: иначе думалка внутри <p> или <b> пряталась за ним и считалась прозой
+    t = t.replace(HTML_RE, (m, tag) => keepTags.has(tag.toLowerCase()) ? m : ' ');
     t = t.replace(/<([a-zA-Z_][\w-]*)\b[^>]*>[\s\S]*?<\/\1\s*>/g, (m, tag) => {
         const k = tag.toLowerCase();
-        if (keepTags.has(k) || (HTML.has(k) && !skipTags.has(k))) return m;
+        if (keepTags.has(k)) return m;
         inc(cut, k);
         return ' ';
     });
@@ -67,13 +92,21 @@ export const norm = t => {
     t = t.replace(/<(?:think|thinking|reasoning)\b[^>]*>[\s\S]*$/i, ' '); // не закрытая думалка
     return t.replace(/<[^>]+>/g, ' ');
 };
+// строка трекера: «🕐 Время: …», «**Location:** …», кусок JSON, строка таблицы, «14:30 | Бар | дождь»
+const TRACK = /^[^\p{L}\p{N}]*(?:INFOBLOCK|(?:Время|Локация|Дата|Погода|Место|Одежда|Настроение|Статус|Инвентарь|Отношения|Сезон|Time|Date|Location|Weather|Outfit|Clothes|Clothing|Mood|Status|Inventory|Season)\**\s*:)|^\s*[{}]|^\s*"[\w -]+":|^\s*\|/iu;
+const isTrack = l => TRACK.test(l) || (l.length < 240 && l.split(' | ').length >= 3);
 export const clean = t => {
-    const lines = norm(t).split('\n'), out = [];
+    t = norm(t);
+    // в русском сообщении любая метка латинским капсом служебная, в английском правило осторожнее.
+    // английским считается сообщение почти без кириллицы: у русской прозы с длинной английской думалкой латиницы бывает больше
+    const cyr = (t.match(/[а-яё]/gi) || []).length, lat = (t.match(/[a-z]/gi) || []).length;
+    const think = cyr * 50 >= lat ? THINK : THINK_EN;
+    const lines = t.split('\n'), out = [];
     let skip = false;
     for (const l of lines) {
-        if (THINK.test(l)) { skip = true; continue; } // думалка без тегов идёт абзацами до пустой строки
+        if (think.test(l)) { skip = true; continue; } // думалка без тегов идёт абзацами до пустой строки
         if (skip && !l.trim()) { skip = false; continue; }
-        if (!skip && !/^\W*(?:INFOBLOCK|Время:|Локация:|Дата:|Погода:|(?:Time|Date|Location|Weather)\s*:)|^\s*[{}]|^\s*"[\w -]+":/.test(l)) out.push(l);
+        if (!skip && !isTrack(l)) out.push(l);
     }
     return out.join('\n').replace(/https?:\S+/g, ' ');
 };
@@ -112,6 +145,15 @@ const HOT1 = hotList(['б[её]др', 'пульсир', 'судорог', 'ма�
 const hits = (list, t) => { let n = 0; for (const re of list) if (re.test(t)) n++; return n; };
 const isHot = t => { const s = hits(HOT3, t), m = hits(HOT2, t); if (!s && m < 2) return false; return 3 * s + 2 * m + hits(HOT1, t) >= 5; };
 
+// файл аватарки персоны: «thumbnail?type=persona&file=123-Mira.png» у новых таверн, «User Avatars/123-Mira.png» у старых
+const personaFile = s => {
+    s = String(s || '');
+    const m = s.match(/[?&]file=([^&]+)/);
+    if (m) { try { return decodeURIComponent(m[1]); } catch { return m[1]; } }
+    const k = s.indexOf('User Avatars/');
+    return k >= 0 ? s.slice(k + 13) : null;
+};
+
 // по несколько запросов сразу: по одному сотни карточек грузятся минуту
 async function pool(items, n, fn) {
     let next = 0;
@@ -126,36 +168,41 @@ export function ourChars(ctx = SillyTavern.getContext()) {
     return (ctx.characters || []).filter(ch => !builtIn.has(ch.avatar));
 }
 
-async function listChats(ctx, post, onList, light) {
+async function listChats(ctx, post, onList, light, year) {
     const out = [];
     let done = 0;
     const chars = ourChars(ctx);
     await pool(chars, light ? 3 : 6, async ch => {
         let list = [];
-        try { const res = await post('/api/characters/chats', { avatar_url: ch.avatar, simple: true }); if (res.ok) list = await res.json(); } catch { /* карточка без чатов */ }
+        // полный список, не simple: сервер сам говорит дату последнего сообщения и число сообщений каждого чата
+        try { const res = await post('/api/characters/chats', { avatar_url: ch.avatar }); if (res.ok) list = await res.json(); } catch { /* карточка без чатов */ }
         onList?.(++done, chars.length);
         if (!Array.isArray(list)) return;
         for (const f of list) {
             const id = f.file_id ?? String(f.file_name || '').replace(/\.jsonl$/, ''); // в старых таверных file_id не было
-            if (id) out.push({ dir: ch.avatar.replace(/\.[^.]+$/, ''), avatar: ch.avatar, get: () => post('/api/chats/get', { ch_name: ch.name, file_name: id, avatar_url: ch.avatar }) });
+            if (!id) continue;
+            // чат закончился раньше нужного года: скачивать его незачем, хватит даты и числа сообщений
+            const last = f.last_mes ? parseDate(f.last_mes) : null;
+            out.push({ id, dir: ch.avatar.replace(/\.[^.]+$/, ''), avatar: ch.avatar, old: last && last.getFullYear() < year ? { last, items: +f.chat_items || 0 } : null, get: () => post('/api/chats/get', { ch_name: ch.name, file_name: id, avatar_url: ch.avatar }) });
         }
     });
     for (const g of ctx.groups || []) {
-        for (const id of g.chats || []) out.push({ dir: 'group:' + g.name, avatar: null, group: g.name, get: () => post('/api/chats/group/get', { id }) });
+        for (const id of g.chats || []) out.push({ id: String(id), dir: 'group:' + g.name, avatar: null, group: g.name, get: () => post('/api/chats/group/get', { id }) });
     }
     return out;
 }
 
 // hideTop: карточки (имя файла без .png), которые считаются во всех цифрах, но не попадают в рейтинги персонажей
 // light: телефон или слабое устройство, меньше чатов в памяти одновременно
-export async function runCount({ year, onProgress, onList, isCancelled, skip, keep, hideTop = [], light = false }) {
+// source: свой способ достать список чатов (для приложений, где нет таверны), tokens: свой счётчик токенов
+export async function runCount({ year, onProgress, onList, isCancelled, skip, keep, hideTop = [], light = false, source = null, tokens: countTokens = null }) {
     const hideDirs = new Set(hideTop);
     skipTags = tagList(skip); keepTags = tagList(keep); cut = {};
-    const ctx = SillyTavern.getContext();
+    const ctx = source ? null : SillyTavern.getContext();
     const post = (u, b) => fetch(u, { method: 'POST', headers: ctx.getRequestHeaders(), body: JSON.stringify(b) });
     const t0 = performance.now();
 
-    const files = await listChats(ctx, post, onList, light);
+    const listed = source ? await source(year, onList) : await listChats(ctx, post, onList, light, year), files = listed.filter(f => !f.old);
     if (isCancelled?.()) return null;
     const seen = new Set(), swipes = new Map(), C = {}, W = {}, lower = {}, cap = {}, V = {}, Vs = {}, shortMsgs = {};
     const G = new Map();
@@ -167,11 +214,20 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
     const sum = { total: 0, botCount: 0, userCount: 0, botWords: 0, userWords: 0, reasoningWords: 0, night: 0, rpReplies: 0, rpWords: 0 };
     let longest = null, firstOfYear = null, lastAt = null, sinceGc = 0, picTotal = 0, lastHot = false;
     const hotKeys = new Set(), smut = { scenes: 0, msgs: 0 };
+    const personas = {}; // от чьего лица ты писала: имя персоны и её аватарка лежат в каждом твоём сообщении
     // длина ответа в токенах: копим знаки, а токенайзер таверны вызываем один раз на горсти сообщений, чтобы узнать токенов на знак
     const tok = { u: 0, uN: 0, b: 0, bN: 0, uS: [], bS: [] };
-    const sample = (list, n, t) => { if (list.length < 80) list.push(t); else if (Math.random() < 80 / n) list[Math.floor(Math.random() * 80)] = t; };
+    // горсть выбирается по хэшу сообщения, а не случайно: при пересчёте те же сообщения и те же цифры
+    const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+    const sample = (list, key, t) => {
+        const h = hash(key);
+        if (list.length < 80) { list.push([h, t]); return; }
+        let mi = 0;
+        for (let i = 1; i < 80; i++) if (list[i][0] > list[mi][0]) mi = i;
+        if (h < list[mi][0]) list[mi] = [h, t];
+    };
 
-    const person = (dir, avatar) => C[dir] ??= { dir, avatar, names: {}, all: 0, allUser: 0, y: 0, yUser: 0, words: 0, days: new Set(), months: Array(12).fill(0), firstEver: null, lastEver: null, onlyImages: true, last: null };
+    const person = (dir, avatar) => C[dir] ??= { dir, avatar, names: {}, all: 0, allUser: 0, y: 0, yUser: 0, words: 0, yReal: 0, days: new Set(), months: Array(12).fill(0), firstEver: null, lastEver: null, onlyImages: true, last: null };
 
     const takeBot = (m, c, d) => {
         const txt = clean(m.mes), w = wordsOf(txt), tech = hideDirs.has(c.dir);
@@ -184,7 +240,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         if (!longest || w > longest.w) longest = { w, dir: c.dir, text: snip(txt, 120) };
         if (tech) return w;
 
-        tok.b += txt.length; tok.bN++; sample(tok.bS, tok.bN, txt);
+        tok.b += txt.length; tok.bN++; sample(tok.bS, d.key, txt);
         sum.rpReplies++; sum.rpWords += w;
         const ms = model ? modelSlop[model] ??= { replies: 0, words: 0, hits: 0 } : null;
         if (ms) { ms.replies++; ms.words += w; }
@@ -214,7 +270,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         for (const x of txt.matchAll(/[а-яёa-z,]\s([А-ЯЁA-Z][а-яёa-z]+)/g)) inc(cap, x[1].toLowerCase());
         for (const x of txt.matchAll(/[,—]\s+([а-яёa-z]{4,12})(?=[.!?,…]\s*(?:["»”]|$|\n))/gm)) if (!stop.has(x[1])) { const o = V[x[1]] ??= { n: 0, by: {} }; o.n++; inc(o.by, c.dir); }
         for (const x of txt.matchAll(/(?:^|["«“„]|[—–]\s)([А-ЯЁA-Z][а-яёa-z]{3,11})(?=[,!])/gm)) inc(Vs, x[1].toLowerCase());
-        if (++sinceGc > 400) { sinceGc = 0; if (G.size > 300000) for (const [k, o] of G) if (o.n < 2) G.delete(k); }
+        if (++sinceGc > 400) { sinceGc = 0; if (G.size > (light ? 120000 : 300000)) for (const [k, o] of G) if (o.n < 2) G.delete(k); }
         return w;
     };
 
@@ -222,7 +278,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         const txt = norm(m.mes), w = wordsOf(txt);
         sum.userCount++; sum.userWords += w;
         if (hideDirs.has(c.dir)) return w;
-        tok.u += txt.length; tok.uN++; sample(tok.uS, tok.uN, txt);
+        tok.u += txt.length; tok.uN++; sample(tok.uS, d.key, txt);
         c.uChars = (c.uChars || 0) + txt.length; c.uN = (c.uN || 0) + 1;
         const p = split(txt);
         if (p.ooc) {
@@ -241,12 +297,17 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         return w;
     };
 
-    const takeChat = (f, chat) => {
+    // пауза, чтобы страница успела перерисоваться. Не setTimeout: в свёрнутой вкладке браузер растягивает его до секунды
+    const breathe = () => new Promise(r => { const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); r(); }; ch.port2.postMessage(0); });
+    let tick = performance.now();
+    const takeChat = async (f, chat) => {
         const c = person(f.dir, f.avatar);
         let userYet = false; // всё, что бот написал до первой реплики игрока, это приветствие автора карточки
         let idx = 0, hotAt = -99; // сцена: откровенные сообщения подряд. Новая начинается, если восемь сообщений до этого было тихо
         for (const m of chat) {
             idx++;
+            // длинный чат считаем кусками: на слабом телефоне страница иначе замирала на секунду и дольше
+            if (performance.now() - tick > 40) { await breathe(); tick = performance.now(); if (isCancelled?.()) return; }
             if (typeof m?.mes !== 'string' || !m.mes.trim() || !m.send_date || m.extra?.type) continue;
             const d = parseDate(m.send_date);
             if (!d) continue;
@@ -273,9 +334,9 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
             } else if (m.name) inc(c.names, m.name);
             if (d.getFullYear() !== year) continue;
             // картинки из ответов (их вставляют расширения вроде SLAYimages): по каждому персонажу держим случайную горсть
-            if (!m.is_user && m.mes.includes('<img')) for (const x of m.mes.matchAll(/<img[^>]+src=["'](\/user\/images\/[^"']+)["']/gi)) {
+            if (!m.is_user && m.mes.includes('<img')) for (const x of m.mes.matchAll(/<img[^>]+src=(["'])(\/user\/images\/.*?)\1/gi)) { // адрес до своей же кавычки: в имени папки бывает апостроф
                 picTotal++; c.picN = (c.picN || 0) + 1; c.pics ??= [];
-                if (c.pics.length < 24) c.pics.push(x[1]); else if (Math.random() < 24 / c.picN) c.pics[Math.floor(Math.random() * 24)] = x[1];
+                if (c.pics.length < 24) c.pics.push(x[2]); else if (Math.random() < 24 / c.picN) c.pics[Math.floor(Math.random() * 24)] = x[2];
             }
 
             sum.total++;
@@ -287,28 +348,56 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
                 hotAt = idx;
             }
             c.y++; if (m.is_user) c.yUser++;
+            if (!greeting) c.yReal++; // приветствие карточки перепиской не считается
             c.words += w; c.days.add(dayKey(d)); c.months[d.getMonth()]++;
             months[d.getMonth()].n++; inc(months[d.getMonth()].chars, c.dir);
             inc(byDay, dayKey(d)); hours[d.getHours()]++; stamps.push([d.getTime(), c.dir]);
             if (d.getHours() < 6) sum.night++;
             if (!lastAt || d > lastAt) lastAt = d;
-            if (m.is_user && (!firstOfYear || d < firstOfYear.d)) { const said = norm(m.mes); firstOfYear = { d, dir: c.dir, text: snip(split(said).rp.trim() || said, 170) }; }
+            if (m.is_user && !hideDirs.has(c.dir) && typeof m.name === 'string' && m.name.trim()) {
+                const nm = m.name.replace(/\s+/g, ' ').trim(), pe = personas[nm.toLowerCase()] ??= { n: 0, names: {}, av: {} };
+                pe.n++; inc(pe.names, nm);
+                const av = personaFile(m.force_avatar);
+                if (av) inc(pe.av, av);
+            }
+            if (m.is_user && !hideDirs.has(c.dir) && (!firstOfYear || d < firstOfYear.d)) { const said = norm(m.mes); firstOfYear = { d, dir: c.dir, text: snip(split(said).rp.trim() || said, 170) }; }
         }
     };
-    let done = 0;
-    await pool(files, light ? 2 : 5, async f => {
+    for (const f of listed) if (f.old) {
+        const c = person(f.dir, f.avatar);
+        c.all += f.old.items; c.allUser += f.old.items >> 1; c.onlyImages = false;
+        if (!c.firstEver || f.old.last < c.firstEver) c.firstEver = f.old.last;
+        if (!c.lastEver || f.old.last > c.lastEver) c.lastEver = f.old.last;
+    }
+    // Скачиваем по несколько чатов сразу, а считаем строго по порядку списка. Ветки чата повторяют сообщения,
+    // иногда с правками: если считать в порядке «кто первым скачался», цифры от запуска к запуску немного гуляли
+    files.sort((a, b) => a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    const ready = new Map();
+    let done = 0, turn = 0, line = Promise.resolve(), waiting = [];
+    const drain = async () => {
+        while (ready.has(turn)) {
+            const chat = ready.get(turn); ready.delete(turn);
+            if (Array.isArray(chat) && !isCancelled?.()) await takeChat(files[turn], chat);
+            turn++; onProgress?.(++done, files.length);
+            waiting.splice(0).forEach(r => r());
+        }
+    };
+    let failed = 0;
+    await pool(files, light ? 2 : 5, async (f, i) => {
         if (isCancelled?.()) return;
+        // если один большой чат качается долго, остальные не копим в памяти без счёта: ждём очереди
+        while (i - turn > (light ? 2 : 5) && !isCancelled?.()) await new Promise(r => waiting.push(r));
         let chat = null;
-        try { chat = await (await f.get()).json(); } catch { /* битый файл пропускаем */ }
-        if (Array.isArray(chat)) takeChat(f, chat);
-        onProgress?.(++done, files.length);
-        await new Promise(r => setTimeout(r));
+        try { chat = await (await f.get()).json(); } catch (e) { failed++; console.warn('[SLAYwrapped] чат не прочитан', f.dir, e); } // битый файл пропускаем, но говорим, сколько таких
+        ready.set(i, chat);
+        await (line = line.then(drain));
     });
+    await line;
     if (isCancelled?.()) return null;
     if (!sum.total) return { empty: true, files: files.length };
 
     // версии одной карточки считаем одним человеком
-    const nameOf = c => top1(c.names)?.[0] || c.dir.replace(/^group:/, '');
+    const nameOf = c => c.dir.startsWith('group:') ? c.dir.slice(6) : top1(c.names)?.[0] || c.dir; // у группы своё название, а не имя самого разговорчивого участника
     // версии одной карточки: «Mira», «Mira ALT», «Mira Kovacs 2» один человек, «Mira Lund» другой.
     // хвосты версий (слова капсом, числа, скобки, всё после |) отбрасываются, короткое имя должно быть началом длинного
     const tokens = c => nameOf(c).replace(/[(\[].*?[)\]]/g, ' ').split(/[|￤]/)[0].trim().split(/\s+/)
@@ -323,9 +412,9 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
     }
     const P = {}, dirPerson = {};
     groups.forEach((g, gi) => g.list.forEach(c => {
-        const p = P[gi] ??= { name: nameOf(c), dir: c.dir, avatar: c.avatar, versions: 0, y: 0, yUser: 0, all: 0, allUser: 0, words: 0, days: new Set(), firstEver: c.firstEver, lastEver: c.lastEver, onlyImages: true, maxY: -1, last: null };
+        const p = P[gi] ??= { name: nameOf(c), dir: c.dir, avatar: c.avatar, versions: 0, y: 0, yReal: 0, yUser: 0, all: 0, allUser: 0, words: 0, days: new Set(), firstEver: c.firstEver, lastEver: c.lastEver, onlyImages: true, maxY: -1, last: null };
         dirPerson[c.dir] = p;
-        p.versions++; p.y += c.y; p.yUser += c.yUser; p.all += c.all; p.allUser += c.allUser; p.words += c.words;
+        p.versions++; p.y += c.y; p.yReal += c.yReal; p.yUser += c.yUser; p.all += c.all; p.allUser += c.allUser; p.words += c.words;
         c.days.forEach(x => p.days.add(x));
         if (nameOf(c).length < p.name.length) p.name = nameOf(c);
         if (c.y > p.maxY) { p.maxY = c.y; p.dir = c.dir; p.avatar = c.avatar; }
@@ -338,18 +427,18 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         if (c.smut) p.smut = (p.smut || 0) + c.smut;
         if (c.uN) { p.uChars = (p.uChars || 0) + c.uChars; p.uN = (p.uN || 0) + c.uN; }
     }));
-    const people = Object.values(P), active = people.filter(p => p.y > 0).sort((a, b) => b.y - a.y);
+    const people = Object.values(P), active = people.filter(p => p.yReal > 0).sort((a, b) => b.y - a.y); // карточка, где открыли чат и ушли, персонажем года не считается
     const pname = dir => dirPerson[dir]?.name || dir;
     const hidden = p => Object.keys(dirPerson).some(d => dirPerson[d] === p && hideDirs.has(d));
     const lean = p => ({ name: p.name, avatar: p.avatar, y: p.y, words: p.words, versions: p.versions });
 
     const now = lastAt;
-    const grave = active.filter(p => p.firstEver.getFullYear() === year && p.allUser >= 1 && p.allUser <= 5 && !p.onlyImages && now - p.lastEver > 14 * 864e5);
+    const grave = active.filter(p => !hidden(p) && p.firstEver.getFullYear() === year && p.allUser >= 1 && p.allUser <= 5 && !p.onlyImages && now - p.lastEver > 14 * 864e5);
 
     // самый долгий перерыв с персонажем внутри года
     const gaps = [];
     for (const p of active) {
-        if (p.y <= 30) continue;
+        if (p.y <= 30 || hidden(p)) continue;
         const ds = [...p.days].sort();
         for (let i = 1; i < ds.length; i++) {
             const g = Math.round((new Date(ds[i]) - new Date(ds[i - 1])) / 864e5);
@@ -360,8 +449,8 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
     const days = Object.entries(byDay).sort();
     const peak = days.reduce((a, d) => d[1] > a[1] ? d : a, days[0]);
     stamps.sort((a, b) => a[0] - b[0]);
-    // кто занимал день и сессию: самый частый персонаж и его доля
-    const lead = list => { const n = {}; for (const [, dir] of list) n[dir] = (n[dir] || 0) + 1; const [dir, k] = top1(n) || []; return dir ? { name: pname(dir), avatar: dirPerson[dir]?.avatar || null, n: k, share: k / list.length } : null; };
+    // кто занимал день и сессию: самый частый персонаж и его доля. Помощник сюда не попадает
+    const lead = list => { const n = {}; for (const [, dir] of list) if (!hideDirs.has(dir)) n[dir] = (n[dir] || 0) + 1; const [dir, k] = top1(n) || []; return dir ? { name: pname(dir), avatar: dirPerson[dir]?.avatar || null, n: k, share: k / list.length } : null; };
     const peakDay = { date: peak[0], n: peak[1], avg: Math.round(sum.total / days.length), who: lead(stamps.filter(([t]) => dayKey(new Date(t)) === peak[0])) };
     const weekday = Array(7).fill(0);
     for (const [t] of stamps) weekday[(new Date(t).getDay() + 6) % 7]++; // с понедельника
@@ -432,10 +521,14 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
     const topPeople = active.filter(p => !hidden(p)).slice(0, 5);
     const pics = { total: picTotal, top: album(topPeople, 20), rnd: shuffle(album(active.filter(p => !hidden(p) && !topPeople.includes(p)), 6)).slice(0, 12) };
 
+    // персона года: версии склеены по имени без учёта регистра. Образы это файлы аватарок, одинаковые картинки потом склеит экран «Готово»
+    const pTop = Object.values(personas).sort((a, b) => b.n - a.n)[0];
+    const persona = pTop && pTop.n >= 30 ? { name: top1(pTop.names)[0], n: pTop.n, looks: Object.entries(pTop.av).sort((a, b) => b[1] - a[1]).slice(0, 24), used: Object.keys(personas).length } : null;
+
     // токенов на знак у каждой стороны свой: у русского текста и у английского он разный. Если токенайзер не ответил, берём оценку таверны (3,35 знака на токен)
     const tokRate = async list => {
-        const text = list.join('\n\n').slice(0, 60000);
-        try { const n = await ctx.getTokenCountAsync(text); if (n > 0 && text.length) return n / text.length; } catch { /* без токенайзера */ }
+        const text = list.sort((a, b) => a[0] - b[0]).map(x => x[1]).join('\n\n').slice(0, 60000);
+        try { const n = await (countTokens ? countTokens(text) : ctx.getTokenCountAsync(text)); if (n > 0 && text.length) return n / text.length; } catch { /* без токенайзера */ }
         return 1 / 3.35;
     };
     let tokAvg = null;
@@ -453,7 +546,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
     const playerSlopTotal = Object.values(playerSlop).reduce((s, n) => s + n, 0);
 
     return {
-        year, cyr, files: files.length, sec: Math.round((performance.now() - t0) / 1000), ...sum,
+        year, cyr, files: files.length, skipped: listed.length - files.length, failed, sec: Math.round((performance.now() - t0) / 1000), ...sum,
         people: active.filter(p => !hidden(p)).slice(0, 5).map(lean), helpers: active.filter(hidden).map(lean), peopleAll: active.map(p => ({ name: p.name, avatar: p.avatar })), charsActive: active.length, newChars: active.filter(p => p.firstEver.getFullYear() === year).length,
         months: months.map(m => ({ n: m.n, char: top1(Object.fromEntries(Object.entries(m.chars).filter(([d]) => !hideDirs.has(d))))?.[0] && pname(top1(Object.fromEntries(Object.entries(m.chars).filter(([d]) => !hideDirs.has(d))))[0]), model: top1(m.models)?.[0] || null })),
         lastMonth: lastAt.getMonth(), peak, peakDay, weekday, session, streak: best, activeDays: days.length, hours, rerolls,
@@ -465,6 +558,6 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         grave: grave.map(p => ({ ...lean(p), last: p.last?.text || '' })), gap: gaps[0] || null, longest: longest && { ...longest, name: pname(longest.dir) },
         firstOfYear: firstOfYear && { at: firstOfYear.d.toISOString(), name: pname(firstOfYear.dir), avatar: dirPerson[firstOfYear.dir]?.avatar || null, text: firstOfYear.text },
         smut: { ...smut, top: active.filter(p => p.smut && !hidden(p)).sort((a, b) => b.smut - a.smut).slice(0, 3).map(p => [p.name, p.smut]) },
-        pics, perChar, phrases, tokens: tokAvg, address, cutTags: Object.entries(cut).sort((a, b) => b[1] - a[1]).slice(0, 12),
+        pics, persona, perChar, phrases, tokens: tokAvg, address, cutTags: Object.entries(cut).sort((a, b) => b[1] - a[1]).slice(0, 12),
     };
 }
