@@ -431,7 +431,11 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
     const groups = [], isPrefix = (a, b) => a.every((w, i) => w === b[i]);
     // длинные имена первыми: «Mira» потом пристанет к самой активной из подходящих Мир
     for (const x of Object.values(C).map(c => ({ c, t: tokens(c) })).sort((a, b) => b.t.length - a.t.length)) {
-        const solo = x.c.dir.startsWith('group:') || nameOf(x.c).includes(',') || !x.t.length;
+        // карточка на нескольких персонажей («Mira и Kai», «A & B», «A x B», «A/B», «A, B, C») ни с кем не склеивается,
+        // иначе просто «Mira» могла уйти к ней. Смотрим имя без скобок и хвоста после |
+        const base = nameOf(x.c).replace(/[(\[].*?[)\]]/g, ' ').split(/[|￤]/)[0];
+        const multi = /,|\/|(?:^|\s)(?:и|&|and|x|х|×|\+)(?=\s|$)/iu.test(base);
+        const solo = x.c.dir.startsWith('group:') || multi || !x.t.length;
         const g = solo ? null : groups.filter(g => g.t && isPrefix(x.t, g.t)).sort((a, b) => b.y - a.y)[0];
         if (g) { g.list.push(x.c); g.y += x.c.y; } else groups.push({ t: solo ? null : x.t, list: [x.c], y: x.c.y });
     }
