@@ -123,6 +123,17 @@ const normModel = k => {
     return s.replace(/-\d{6,}$/, '').slice(0, 24);
 };
 
+// Слово года. У всех ботов одни и те же пальцы, глаза, голос, «секунда» и «медленно», и слово года у всех выходило одинаковым.
+// Отсеиваем части тела, взгляд и голос, общие слова прозы, прилагательные и наречия: остаются вещи вроде «карман», «джинсы», «телефон»
+const BLAND_RU = /^(?:пальц|палец|рук(?!ав)|ручк|глаз|голов|плеч|спин|колен|лиц[оау]?$|лицом|ладон|волос|губ|ше[яиюей]$|груд|бедр|бёдр|живот|кож[аиуе]$|ног[аиуе]?$|ногам|ступн|щек|щёк|подбород|челюст|лоб$|лба$|нос$|носа$|уш[иа]$|ухо$|бров|ресниц|зрач|локт|локот|запяст|кулак|затыл|висок$|тел[оау]?$|сердц|взгляд|голос|улыбк|ухмылк|шёпот|шепот|дыхани|слов[оау]?$|секунд|минут|мгновени|мест[оау]?$|человек|людей|звук|воздух|двер|стен[аыуе]?$|раз$|момент|время|времени|вещ|сторон|комнат|шаг|тон$|тоне$|тоном$)/;
+// прилагательное узнаём по окончанию; отглагольные существительные («молчание») и «покой», «герой» не трогаем
+const ADJ_RU = /(?:ый|ий|ой|ая|яя|ое|ее|ые|ие|ого|его|ому|ему|ым|им|ыми|ими|ую|юю)$/;
+const NOUN_RU = /(?:ание|ение|ятие|итие|ытие|ания|ения|анию|ению|анием|ением)$|^(?:покой|герой|бой|зной|прибой|слой|строй|рой|конвой|отбой|сценарий|гений)$/;
+const ADV_RU = new Set('прямо медленно тихо ровно обратно вниз назад быстро снова почти сразу вдруг вокруг резко едва наконец почему тяжело глядя мягко коротко долго громко спокойно легко просто нормально хорошо плохо сильно слабо осторожно аккуратно внимательно неожиданно достаточно явно совсем вполне точно действительно спустя вновь опять туда сюда оттуда отсюда наверх вверх внутрь наружу рядом позади впереди сзади близко далеко ближе дальше выше ниже глубже громче тише медленнее быстрее чуть'.split(' '));
+const BLAND_EN = /^(?:fingers?|hands?|eyes?|head|shoulders?|back|knees?|face|palms?|hair|lips?|neck|chest|hips?|thighs?|stomach|skin|legs?|feet|foot|cheeks?|chin|jaw|forehead|nose|ears?|brows?|eyebrows?|lashes|pupils?|elbows?|wrists?|fists?|body|arms?|throat|mouth|teeth|tongue|heart|belly|voice|gaze|look|glance|smile|smirk|grin|breath|words?|seconds?|moments?|minutes?|place|man|woman|person|people|sound|air|door|walls?|room|time|things?|way|side|bit|step|tone)$/;
+const NOUN_LY = /^(?:family|jelly|lily|holly|ally|bully|rally|reply|supply|assembly|butterfly|firefly|anomaly|monopoly|melancholy|folly)$/;
+const bland = w => /[а-яё]/.test(w) ? BLAND_RU.test(w) || ADV_RU.has(w) || (ADJ_RU.test(w) && !NOUN_RU.test(w)) : BLAND_EN.test(w) || (/^[a-z]{3,}ly$/.test(w) && !NOUN_LY.test(w));
+
 // делит сообщение игрока на ООС и роль
 const split = t => {
     t = t.trim();
@@ -476,7 +487,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
     // глагол узнаём по набору форм: «передал, передала, передали». У существительного на -л («журнал») таких нет
     const isVerb = o => { const fs = Object.keys(o.forms); return fs.some(f => /[аеиоуыяё]л$/.test(f) && (fs.includes(f + 'а') || fs.includes(f + 'и') || fs.includes(f + 'о'))) || fs.some(f => /(?:ть|ться|тся|ешь|ишь|ете|ите|ает|яет|ует|еет|ёс|ёк)$/.test(f)); };
     const isName = w => (cap[w] || 0) > (lower[w] || 0);
-    const yearWords = allWords.filter(o => isThing(form(o)) && !isVerb(o)).slice(0, 2).map(o => [form(o), o.n]);
+    const yearWords = allWords.filter(o => isThing(form(o)) && !isVerb(o) && !bland(form(o))).slice(0, 2).map(o => [form(o), o.n]);
     const perChar = active.filter(p => !hidden(p)).slice(0, 16).map(p => {
         const dirs = Object.keys(dirPerson).filter(d => dirPerson[d] === p);
         const mine = o => dirs.reduce((s, d) => s + (o.by[d] || 0), 0);

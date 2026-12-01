@@ -6,7 +6,7 @@ import { baseLines } from './slides.js';
 import { tr, lang, setLang, guessLang, fmt } from './lang.js';
 
 const KEY = 'slayWrapped';
-const VERSION = '0.8.4'; // видно на стартовом экране: так понятно, какая сборка стоит у человека
+const VERSION = '0.8.5'; // видно на стартовом экране: так понятно, какая сборка стоит у человека
 const s = HOST.settings(KEY);
 setFace(HOST.face);
 s.pos ??= null;

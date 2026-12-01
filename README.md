@@ -69,7 +69,7 @@ A slide shows up only when there is something to show.
 | Bot clichés per thousand words | The bots' cliché rate against yours |
 | Cliché of the year | The cliché the bots used most |
 | Slop bingo | 25 classic clichés. A cell is closed at 10 uses |
-| Word of the year | The word the bots used most, leaving out common words, names and verbs |
+| Word of the year | The word the bots used most, leaving out names, verbs, body parts, everyday prose words like "voice" or "second", adjectives and adverbs. What is left is usually a thing: a pocket, jeans, a phone |
 | Dropped bots | New this year, 1 to 5 of your messages, then silence for over two weeks |
 | Back to your exes | The longest break with a character you came back to, if it lasted 30 days or more |
 | Final card | Top 3, six numbers, word of the year and your slop bingo score |
@@ -214,7 +214,7 @@ https://github.com/wewwaistyping/SLAYwrapped
 | Штампов на тысячу слов у ботов | Частота штампов у ботов против твоей |
 | Главный слоп года | Штамп, который боты писали чаще всего |
 | Слоп-бинго | 25 классических штампов. Клетка закрыта с десяти раз |
-| Слово года | Слово, которое боты писали чаще всего, кроме служебных слов, имён и глаголов |
+| Слово года | Слово, которое боты писали чаще всего, кроме имён, глаголов, частей тела, общих слов прозы вроде «голос» или «секунда», прилагательных и наречий. Обычно остаётся вещь: карман, джинсы, телефон |
 | Брошенные боты | Новые в этом году, от 1 до 5 твоих сообщений и больше двух недель тишины |
 | Возвращение к бывшим | Самый долгий перерыв с персонажем, к которому ты вернулась, если он был от 30 дней |
 | Итоговая карточка | Топ-3, шесть цифр, слово года и счёт в слопобинго |
