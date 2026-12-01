@@ -60,7 +60,8 @@ const toneOf = (k, custom = '') => k === 'custom' && String(custom).trim()
 export const PRIVATE = new Set();
 const BIG = new Set(['week', 'session', 'smut', 'cover', 'quizYes', 'quizNo', 'night', 'nightSub', 'monthsB', 'swipes', 'praise', 'mirror', 'gapKick']);
 const nums = t => (String(t).replace(/(\d)[\s\u00a0\u202f](?=\d)/g, '$1').match(/\d+(?:[.,]\d+)?/g) || []);
-const maxLen = (k, t) => BIG.has(k) ? Math.max(t.length * 1.4, t.length + 10) : Math.max(t.length * 1.5, t.length + 30);
+// у крупных коротких подписей не меньше 30 знаков: иначе ведущий со своими словечками в них не влезал и молча пропадал
+const maxLen = (k, t) => BIG.has(k) ? Math.max(t.length * 1.4, t.length + 10, 30) : Math.max(t.length * 1.5, t.length + 30);
 
 export function validLines(raw, base) {
     const out = {};
