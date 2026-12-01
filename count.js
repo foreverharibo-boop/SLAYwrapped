@@ -36,6 +36,9 @@ const parseDate = s => {
 };
 const pad = n => String(n).padStart(2, '0');
 const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// словари без встроенных ключей: у обычного объекта уже есть «constructor», «toString» и прочие,
+// и слово «constructor» в ответе бота ломало подсчёт. В таких словарях эти ключи ничем не заняты
+const bag = () => Object.create(null);
 const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 const top1 = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0] || null;
 const wordsOf = t => (t.match(WORD) || []).length;
@@ -56,7 +59,7 @@ const THINK = new RegExp(`^\\s*(?:${OPEN}|${STEP}|[-•*✅❌☑🎲\\s]*\\[?\\
 const KNOWN = '(?:PLAN|PLANNING|THOUGHTS?|THINKING|ANALYSIS|REASONING|NOTES?|STEPS?|CHECK|CHECKLIST|DRAFT|OUTLINE|GOALS?|CONTEXT|SUMMARY|STATUS|TRACKER|BEAT|TONE|STYLE|RULES?|REMINDER|TASK|OUTPUT|INPUT|REVIEW|INTENT|STRATEGY)';
 const THINK_EN = new RegExp(`^\\s*(?:${STEP}|[-•*\\s]*\\[\\s*\\**${CAPS}\\**\\s*[:\\]]|\\s*\\*\\*${CAPS}:?\\*\\*|\\s*[-•✅❌☑🎲]\\s*\\**${CAPS}\\**\\s*:|${KNOWN}(?: [A-Z0-9_/&-]+){0,3}\\s*:)`, 'u');
 const tagList = s => new Set(String(s || '').toLowerCase().split(/[\s,<>/]+/).filter(k => /^[\w-]+$/.test(k)));
-let skipTags = new Set(), keepTags = new Set(), cut = {};
+let skipTags = new Set(), keepTags = new Set(), cut = bag();
 // Трекеры и панели, свёрстанные обычными тегами: таблицы, блоки кода, div с классом или с оформлением блока
 // (рамка, фон, сетка), такие же span и p. Просто цветной <span> или <font> это реплика, она остаётся.
 // Вырезанное видно на экране «Готово»; тег из поля «не вырезать» остаётся целиком
@@ -218,24 +221,24 @@ async function listChats(ctx, post, onList, light, year) {
 // source: свой способ достать список чатов (для приложений, где нет таверны), tokens: свой счётчик токенов
 export async function runCount({ year, onProgress, onList, isCancelled, skip, keep, hideTop = [], light = false, source = null, tokens: countTokens = null }) {
     const hideDirs = new Set(hideTop);
-    skipTags = tagList(skip); keepTags = tagList(keep); cut = {};
+    skipTags = tagList(skip); keepTags = tagList(keep); cut = bag();
     const ctx = source ? null : SillyTavern.getContext();
     const post = (u, b) => fetch(u, { method: 'POST', headers: ctx.getRequestHeaders(), body: JSON.stringify(b) });
     const t0 = performance.now();
 
     const listed = source ? await source(year, onList) : await listChats(ctx, post, onList, light, year), files = listed.filter(f => !f.old);
     if (isCancelled?.()) return null;
-    const seen = new Set(), swipes = new Map(), C = {}, W = {}, lower = {}, cap = {}, V = {}, Vs = {}, shortMsgs = {};
+    const seen = new Set(), swipes = new Map(), C = bag(), W = bag(), lower = bag(), cap = bag(), V = bag(), Vs = bag(), shortMsgs = bag();
     const G = new Map();
-    const months = Array.from({ length: 12 }, () => ({ n: 0, chars: {}, models: {} }));
+    const months = Array.from({ length: 12 }, () => ({ n: 0, chars: bag(), models: bag() }));
     const stamps = []; // время и персонаж каждого сообщения года: из них считаются сессии и самый плотный день
-    const byDay = {}, hours = Array(24).fill(0), models = {}, tics = {}, slop = {}, modelSlop = {}, playerSlop = {}, verbs = {};
-    const ooc = { msgs: 0, words: 0, kinds: {}, chars: {}, stopRp: 0 };
+    const byDay = bag(), hours = Array(24).fill(0), models = bag(), tics = bag(), slop = bag(), modelSlop = bag(), playerSlop = bag(), verbs = bag();
+    const ooc = { msgs: 0, words: 0, kinds: bag(), chars: bag(), stopRp: 0 };
     const rp = { msgs: 0, words: 0 };
     const sum = { total: 0, botCount: 0, userCount: 0, botWords: 0, userWords: 0, reasoningWords: 0, night: 0, rpReplies: 0, rpWords: 0 };
     let longest = null, firstOfYear = null, lastAt = null, sinceGc = 0, picTotal = 0, lastHot = false;
     const hotKeys = new Set(), smut = { scenes: 0, msgs: 0 };
-    const personas = {}; // от чьего лица ты писала: имя персоны и её аватарка лежат в каждом твоём сообщении
+    const personas = bag(); // от чьего лица ты писала: имя персоны и её аватарка лежат в каждом твоём сообщении
     // длина ответа в токенах: копим знаки, а токенайзер таверны вызываем один раз на горсти сообщений, чтобы узнать токенов на знак
     const tok = { u: 0, uN: 0, b: 0, bN: 0, uS: [], bS: [] };
     // горсть выбирается по хэшу сообщения, а не случайно: при пересчёте те же сообщения и те же цифры
@@ -248,7 +251,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         if (h < list[mi][0]) list[mi] = [h, t];
     };
 
-    const person = (dir, avatar, card) => C[dir] ??= { dir, avatar, card, names: {}, all: 0, allUser: 0, y: 0, yUser: 0, words: 0, yReal: 0, days: new Set(), months: Array(12).fill(0), firstEver: null, lastEver: null, onlyImages: true, last: null };
+    const person = (dir, avatar, card) => C[dir] ??= { dir, avatar, card, names: bag(), all: 0, allUser: 0, y: 0, yUser: 0, words: 0, yReal: 0, days: new Set(), months: Array(12).fill(0), firstEver: null, lastEver: null, onlyImages: true, last: null };
 
     const takeBot = (m, c, d) => {
         const txt = clean(m.mes), w = wordsOf(txt), tech = hideDirs.has(c.dir);
@@ -276,7 +279,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
             const x = t[i];
             for (const [k, re] of ticList) if (re.test(x)) { inc(tics, k); break; }
             if (x.length > 3 && !stop.has(x)) {
-                const o = W[stem(x)] ??= { n: 0, forms: {}, by: {} };
+                const o = W[stem(x)] ??= { n: 0, forms: bag(), by: bag() };
                 o.n++; inc(o.forms, x); inc(o.by, c.dir);
             }
             if (i + 3 <= t.length) {
@@ -289,7 +292,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         }
         for (const x of txt.match(/(?<![А-ЯЁа-яёA-Za-z])[а-яёa-z]+(?:-[а-яёa-z]+)?/g) || []) inc(lower, x);
         for (const x of txt.matchAll(/[а-яёa-z,]\s([А-ЯЁA-Z][а-яёa-z]+)/g)) inc(cap, x[1].toLowerCase());
-        for (const x of txt.matchAll(/[,—]\s+([а-яёa-z]{4,12})(?=[.!?,…]\s*(?:["»”]|$|\n))/gm)) if (!stop.has(x[1])) { const o = V[x[1]] ??= { n: 0, by: {} }; o.n++; inc(o.by, c.dir); }
+        for (const x of txt.matchAll(/[,—]\s+([а-яёa-z]{4,12})(?=[.!?,…]\s*(?:["»”]|$|\n))/gm)) if (!stop.has(x[1])) { const o = V[x[1]] ??= { n: 0, by: bag() }; o.n++; inc(o.by, c.dir); }
         for (const x of txt.matchAll(/(?:^|["«“„]|[—–]\s)([А-ЯЁA-Z][а-яёa-z]{3,11})(?=[,!])/gm)) inc(Vs, x[1].toLowerCase());
         if (++sinceGc > 400) { sinceGc = 0; if (G.size > (light ? 120000 : 300000)) for (const [k, o] of G) if (o.n < 2) G.delete(k); }
         return w;
@@ -376,7 +379,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
             if (d.getHours() < 6) sum.night++;
             if (!lastAt || d > lastAt) lastAt = d;
             if (m.is_user && !hideDirs.has(c.dir) && typeof m.name === 'string' && m.name.trim()) {
-                const nm = m.name.replace(/\s+/g, ' ').trim(), pe = personas[nm.toLowerCase()] ??= { n: 0, names: {}, av: {} };
+                const nm = m.name.replace(/\s+/g, ' ').trim(), pe = personas[nm.toLowerCase()] ??= { n: 0, names: bag(), av: bag() };
                 pe.n++; inc(pe.names, nm);
                 const av = personaFile(m.force_avatar);
                 if (av) inc(pe.av, av);
@@ -432,7 +435,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         const g = solo ? null : groups.filter(g => g.t && isPrefix(x.t, g.t)).sort((a, b) => b.y - a.y)[0];
         if (g) { g.list.push(x.c); g.y += x.c.y; } else groups.push({ t: solo ? null : x.t, list: [x.c], y: x.c.y });
     }
-    const P = {}, dirPerson = {};
+    const P = bag(), dirPerson = bag();
     groups.forEach((g, gi) => g.list.forEach(c => {
         const p = P[gi] ??= { name: nameOf(c), dir: c.dir, avatar: c.avatar, versions: 0, y: 0, yReal: 0, yUser: 0, all: 0, allUser: 0, words: 0, days: new Set(), firstEver: c.firstEver, lastEver: c.lastEver, onlyImages: true, maxY: -1, last: null };
         dirPerson[c.dir] = p;
@@ -472,7 +475,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
     const peak = days.reduce((a, d) => d[1] > a[1] ? d : a, days[0]);
     stamps.sort((a, b) => a[0] - b[0]);
     // кто занимал день и сессию: самый частый персонаж и его доля. Помощник сюда не попадает
-    const lead = list => { const n = {}; for (const [, dir] of list) if (!hideDirs.has(dir)) n[dir] = (n[dir] || 0) + 1; const [dir, k] = top1(n) || []; return dir ? { name: pname(dir), avatar: dirPerson[dir]?.avatar || null, n: k, share: k / list.length } : null; };
+    const lead = list => { const n = bag(); for (const [, dir] of list) if (!hideDirs.has(dir)) n[dir] = (n[dir] || 0) + 1; const [dir, k] = top1(n) || []; return dir ? { name: pname(dir), avatar: dirPerson[dir]?.avatar || null, n: k, share: k / list.length } : null; };
     const peakDay = { date: peak[0], n: peak[1], avg: Math.round(sum.total / days.length), who: lead(stamps.filter(([t]) => dayKey(new Date(t)) === peak[0])) };
     const weekday = Array(7).fill(0);
     for (const [t] of stamps) weekday[(new Date(t).getDay() + 6) % 7]++; // с понедельника
@@ -506,7 +509,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         return { name: p.name, ws };
     }).filter(x => x.ws.length);
     // «руки в карманах» и «руки в карманы» одна фраза; фразы с именами («посмотрел на лизу») штампами не считаются
-    const PG = {};
+    const PG = bag();
     for (const [k, o] of G) {
         if (o.n < 4) continue;
         const ws = k.split(' ');
@@ -524,7 +527,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
 
     // «продолжи ролевую», «продолжи ролевую pov kai», «продолжи ролевую от лица kai» это одна просьба:
     // склеиваем по первому слову, а если оно короткое («не», «ты»), по двум. Подпись целиком, если один вариант даёт хотя бы половину, иначе начало с многоточием
-    const said = {};
+    const said = bag();
     // просьбы про картинки, разметку и напоминания модели это не словечки, а настройка: в папочку не идут
     const TECH_OOC = /сгенерир|сгненерир|картин|(?<![а-яё])арт(?![а-яё])|image|picture|html|блок|block|промпт|prompt|напоминани|reminder|токен|token/i;
     for (const [k, n] of Object.entries(shortMsgs)) {

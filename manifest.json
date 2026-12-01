@@ -6,6 +6,6 @@
     "js": "index.js",
     "css": "style.css",
     "author": "wewwa + claude",
-    "version": "0.8.9",
+    "version": "0.9.0",
     "auto_update": false
 }
