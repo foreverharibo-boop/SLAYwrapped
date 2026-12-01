@@ -14,7 +14,7 @@ const ticList = Object.entries(TICS).map(([k, r]) => [k, new RegExp('^(?:' + r +
 const verbList = Object.entries(VERBS).map(([k, r]) => [k, new RegExp(r, 'gi')]);
 const kindList = Object.entries(KINDS).map(([k, r]) => [k, new RegExp(r, 'i')]);
 
-const IMAGE = /сгенерир|сгненерир|картин|останови ролплей|ooc|generate.*image/i;
+const IMAGE = /сгенерир|сгненерир|картин|останови ролплей|ooc|оос|generate.*image/i;
 // по имени помощника не узнать: это только первая догадка для галочки на стартовом экране, решает человек
 export const HELPER_GUESS = /helper|assistant|ассистент|помощник/i;
 const WORD = /[a-zа-яё]+(?:-[a-zа-яё]+)?/gi;
@@ -139,13 +139,18 @@ const bland = w => /[а-яё]/.test(w) ? BLAND_RU.test(w) || ADV_RU.has(w) || (A
 const LOOKALIKE = { а: 'a', в: 'b', е: 'e', ё: 'e', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', у: 'y', х: 'x', і: 'i' };
 const sameLetters = w => /[a-z]/.test(w) && /[а-яёі]/.test(w) ? w.replace(/[авеёкмнорстухі]/g, ch => LOOKALIKE[ch]) : w;
 
-// делит сообщение игрока на ООС и роль
+// делит сообщение игрока на ООС и роль. ООС пишут по-разному: «OOC: …», «(ooc …)», «[*OOC: …*]», «**OOC:**»,
+// «{ООС …}» русскими буквами, «(( … ))», «[[ … ]]», строка с «// …». Сообщение целиком в круглых скобках тоже ООС
+const OOC_WORD = '[oо][oо][cс](?!\\p{L})';
+const OOC_START = new RegExp(`^[\\s*_~]*[([{]?[\\s*_~]*${OOC_WORD}|^\\/\\/`, 'iu');
+const OOC_PART = new RegExp(`[([{][\\s*_~]*${OOC_WORD}[^)\\]}]*[)\\]}]?|(?<!\\p{L})${OOC_WORD}\\s*[:—-][^\\n]*|\\(\\([^)]+\\)\\)|\\[\\[[^\\]]+\\]\\]|(?:^|\\n)\\s*\\/\\/[^\\n]*|останови ролплей[^\\n]*`, 'giu');
 const split = t => {
     t = t.trim();
-    if (/^[([]?\s*ooc\b/i.test(t) || /^останови ролплей/i.test(t) || /^\(.*\)$/s.test(t)) return { ooc: t, rp: '' };
-    const parts = [...t.matchAll(/[([]\s*ooc\b[^)\]]*[)\]]?|ooc\s*:[^\n]*|\(\([^)]+\)\)|останови ролплей[^\n]*/gi)].map(x => x[0]);
+    if (OOC_START.test(t) || /^останови ролплей/i.test(t) || /^\(.*\)$/s.test(t)) return { ooc: t, rp: '' };
+    const parts = [...t.matchAll(OOC_PART)].map(x => x[0]);
     let rp = t;
     for (const x of parts) rp = rp.replace(x, ' ');
+    if (!/\p{L}/u.test(rp)) rp = ''; // от роли остались одни звёздочки и скобки
     return { ooc: parts.join(' '), rp };
 };
 
@@ -302,7 +307,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
             ooc.stopRp += (p.ooc.match(/останови ролплей/gi) || []).length;
             for (const [k, re] of kindList) if (re.test(p.ooc)) inc(ooc.kinds, k);
             // в «словечки» идёт сама просьба, без обёртки [ooc: …] и скобок
-            const s = p.ooc.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^[(\[\s]*(?:ooc\b)?[\s:—-]*/, '').replace(/[)\]\s]+$/, '');
+            const s = p.ooc.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^(?:[(\[{\s*_~]|\/\/)*(?:[oо][oо][cс](?!\p{L}))?[\s:—.*_~-]*/u, '').replace(/[)\]}\s*_~.]+$/u, '');
             if (s && s.length <= 40) inc(shortMsgs, s);
         }
         if (p.rp.trim()) {
