@@ -135,6 +135,13 @@ The answer is saved with the count. It is written in one language: switch the la
 - Deleted messages are not counted. Chats of deleted cards are not visible to SillyTavern and are not counted either.
 - A group chat is counted under the group's name.
 
+## More from me
+
+- [SLAYhomepage](https://github.com/wewwaistyping/SLAYhomepage): a start screen for SillyTavern with your recent bots and 30 themes.
+- [SLAYintro](https://github.com/wewwaistyping/SLAYintro): your own loading screen, with your icon, background or video, and tips while Tavern loads.
+- [SLAYlorebooks](https://github.com/wewwaistyping/SLAYlorebooks): a two-pane World Info editor. Large lorebooks stop lagging, keys can be tested in place. BETA.
+- [SLAYimages](https://github.com/wewwaistyping/SLAYimages): inline image generation with a wardrobe and NPC references.
+
 ## Credits
 
 Made by wewwa ([@wewwajai](https://t.me/wewwajai)) with Claude.
@@ -279,6 +286,13 @@ https://github.com/wewwaistyping/SLAYwrapped
 - Штампы и смут ищутся по спискам слов, цифры приблизительные.
 - Удалённые сообщения не считаются. Чаты удалённых карточек таверна не видит, их тоже не считаем.
 - Групповой чат считается под названием группы.
+
+## Другие расширения wewwa
+
+- [SLAYhomepage](https://github.com/wewwaistyping/SLAYhomepage): стартовый экран для таверны с последними ботами и 30 темами.
+- [SLAYintro](https://github.com/wewwaistyping/SLAYintro): свой экран загрузки, со своей иконкой, фоном или видео и подсказками, пока таверна грузится.
+- [SLAYlorebooks](https://github.com/wewwaistyping/SLAYlorebooks): редактор лорбуков в две панели. Большие лорбуки перестают тормозить, ключи проверяются на месте. БЕТА.
+- [SLAYimages](https://github.com/wewwaistyping/SLAYimages): генерация картинок прямо в чате, с гардеробом и рефами NPC.
 
 ## Авторы
 
