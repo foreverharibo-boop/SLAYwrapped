@@ -526,9 +526,17 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
     const persona = pTop && pTop.n >= 30 ? { name: top1(pTop.names)[0], n: pTop.n, looks: Object.entries(pTop.av).sort((a, b) => b[1] - a[1]).slice(0, 24), used: Object.keys(personas).length } : null;
 
     // токенов на знак у каждой стороны свой: у русского текста и у английского он разный. Если токенайзер не ответил, берём оценку таверны (3,35 знака на токен)
+    // Через Chat Completion таверна считает токены у себя. Через Text Completion она может отдать текст на подсчёт самому бэкенду
+    // (KoboldCpp, ooba, Tabby), а он бывает на чужом сервере. Тогда считаем встроенным токенайзером Llama 3: он работает только внутри таверны
+    const viaBackend = !countTokens && ctx && ctx.mainApi !== 'openai';
+    const localCount = async text => {
+        const r = await fetch('/api/tokenizers/llama3/encode', { method: 'POST', headers: ctx.getRequestHeaders(), body: JSON.stringify({ text }) });
+        if (!r.ok) throw new Error(r.status);
+        return (await r.json()).count;
+    };
     const tokRate = async list => {
         const text = list.sort((a, b) => a[0] - b[0]).map(x => x[1]).join('\n\n').slice(0, 60000);
-        try { const n = await (countTokens ? countTokens(text) : ctx.getTokenCountAsync(text)); if (n > 0 && text.length) return n / text.length; } catch { /* без токенайзера */ }
+        try { const n = await (countTokens ? countTokens(text) : viaBackend ? localCount(text) : ctx.getTokenCountAsync(text)); if (n > 0 && text.length) return n / text.length; } catch { /* без токенайзера */ }
         return 1 / 3.35;
     };
     let tokAvg = null;

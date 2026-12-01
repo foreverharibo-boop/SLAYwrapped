@@ -1,10 +1,12 @@
 # SLAYwrapped
 
+Telegram for support: https://t.me/wewwajai
+
 **English** · [Русский](#русский)
 
 Your year in SillyTavern as a set of stories, Spotify Wrapped style: how much you wrote, who you played with most, how late you stayed up, which clichés your bots kept repeating, and which bots you dropped after three messages.
 
-Everything is counted in your browser. No model is needed and nothing is sent anywhere. If you want jokes, you can call a host: one request to the model you already have connected writes new captions and six extra slides.
+Everything is counted in your browser and no model is needed. Nothing leaves your device. The extension only pulls its official fonts from Google Fonts. If you want jokes, you can call a host: one request to the model you already have connected writes new captions and six extra slides.
 
 <p align="center"><img src="https://raw.githubusercontent.com/wewwaistyping/SLAYwrapped/readme-media/slay-en.gif" width="320" alt="SLAYwrapped stories"></p>
 
@@ -86,7 +88,7 @@ With the host you also get six more slides, an archetype on the final card and n
 - **Helper bot.** A card you use for pictures, edits and advice rather than roleplay. Tick it under "Helper bot": its messages count toward the totals, but it stays out of the rankings, the quiz, the month leaders, the clichés, the first message and the sessions. Cards with "helper" or "assistant" in the name are ticked as a first guess.
 - **SillyTavern's built-in Assistant** is not counted at all.
 - **Personas.** SillyTavern writes the persona's name and avatar into each of your messages. Versions of a persona are merged by name, case aside, so "Mira" and "Мира" stay two personas. A look is a distinct picture: avatar files with the same image count as one look. Messages to the helper bot are left out. The slide shows up from 30 messages.
-- **Tokens.** Your SillyTavern tokenizer measures a sample of 80 messages per side to get tokens per character. If the tokenizer does not answer, the estimate is 3.35 characters per token.
+- **Tokens.** A sample of 80 messages per side is measured to get tokens per character. On Chat Completion SillyTavern's own tokenizer for your model does it. On Text Completion it is SillyTavern's built-in Llama 3 tokenizer, so the sample never goes to your backend. If the tokenizer does not answer, the estimate is 3.35 characters per token.
 - **Clichés.** 38 patterns in Russian and English: "smell of ozone", "white knuckles", "breath hitched", "a smile that didn't reach the eyes", "not X, but Y" and so on. Counted in the bots' replies and in the roleplay part of yours, per thousand words.
 - **OOC.** Messages that start with `ooc`, messages written entirely in brackets, and `(ooc …)`, `[ooc: …]` and `((…))` inserts.
 - **Smut.** Each bot reply is checked against a word list with scores, right on your device. A scene is a run of explicit replies, a new one starts after 8 quiet messages. It is a word list, so it can miss a scene or count one that wasn't there.
@@ -120,7 +122,8 @@ The answer is saved with the count. It is written in one language: switch the la
 
 ## Privacy
 
-- The counting happens in your browser. Nothing leaves it unless you call the host.
+- The counting happens in your browser. Nothing from your chats leaves it unless you call the host, and then only the short folder described above.
+- When the review opens, the browser loads two fonts from Google Fonts (Bricolage Grotesque and Instrument Serif). Like any website request, Google sees your IP address. Nothing from your chats goes there.
 - The count is saved in your browser storage, not in SillyTavern's files.
 - The saved card has the portraits and names of your top 3, six numbers and the word of the year. Check it before posting.
 - Album pictures start blurred.
@@ -134,7 +137,7 @@ The answer is saved with the count. It is written in one language: switch the la
 
 ## Credits
 
-Made by wewwa (@wewwajai) with Claude.
+Made by wewwa ([@wewwajai](https://t.me/wewwajai)) with Claude.
 
 ---
 
@@ -142,11 +145,13 @@ Made by wewwa (@wewwajai) with Claude.
 
 # SLAYwrapped
 
+Поддержка в Telegram: https://t.me/wewwajai
+
 [English](#slaywrapped) · **Русский**
 
 Твой год в SillyTavern в виде сторис, как Spotify Wrapped: сколько ты написала, с кем играла больше всех, до скольки сидела ночью, какие штампы боты повторяли раз за разом и каких ботов ты бросила после трёх сообщений.
 
-Всё считается у тебя в браузере. Модель не нужна, наружу ничего не уходит. Если хочется шуток, можно позвать ведущего: один запрос к модели, которая уже подключена в таверне, и он перепишет подписи и добавит шесть своих слайдов.
+Всё считается у тебя в браузере, модель не нужна. Наружу ничего не уходит, расширение подтягивает официальные шрифты с Google Fonts. Если хочется шуток, можно позвать ведущего: один запрос к модели, которая уже подключена в таверне, и он перепишет подписи и добавит шесть своих слайдов.
 
 <p align="center"><img src="https://raw.githubusercontent.com/wewwaistyping/SLAYwrapped/readme-media/slay-ru.gif" width="320" alt="Сторис SLAYwrapped"></p>
 
@@ -228,7 +233,7 @@ https://github.com/wewwaistyping/SLAYwrapped
 - **Бот-помощник.** Карточка, у которой ты просишь картинки, правки и советы, а не играешь. Отметь её в "Бот-помощник": её сообщения войдут в общий счёт, но в рейтинги, вопрос, лидеров месяцев, штампы, первое сообщение и сессии она не попадёт. Карточки с "helper", "assistant", "помощник" или "ассистент" в имени отмечены заранее, как первая догадка.
 - **Встроенный ассистент таверны** не считается вообще.
 - **Персоны.** Таверна записывает в каждое твоё сообщение имя персоны и её аватарку. Версии персоны склеиваются по имени без учёта регистра, поэтому "Mira" и "Мира" останутся двумя персонами. Образ это отдельная картинка: файлы аватарок с одной и той же картинкой считаются одним образом. Сообщения боту-помощнику не учитываются. Слайд появляется от 30 сообщений.
-- **Токены.** Токенайзер твоей таверны меряет по 80 сообщений с каждой стороны, отсюда токенов на знак. Если токенайзер не ответил, берётся 3,35 знака на токен.
+- **Токены.** Токенайзер меряет по 80 сообщений с каждой стороны, отсюда токенов на знак. В Chat Completion это делает токенайзер таверны под твою модель. В Text Completion встроенный в таверну токенайзер Llama 3, поэтому кусочки чатов не уходят на твой бэкенд. Если токенайзер не ответил, берётся 3,35 знака на токен.
 - **Штампы.** 38 шаблонов на русском и английском: "запах озона", "костяшки побелели", "дыхание сбилось", "улыбка не коснулась глаз", "не X, а Y" и так далее. Считаются в ответах ботов и в ролевой части твоих сообщений, на тысячу слов.
 - **ООС.** Сообщения, которые начинаются с `ooc` или "останови ролплей", сообщения целиком в скобках, а также вставки `(ooc …)`, `[ooc: …]` и `((…))`.
 - **Смут.** Каждый ответ бота проверяется по списку слов с баллами, прямо на устройстве. Сцена это несколько откровенных ответов подряд, новая начинается после 8 спокойных сообщений. Это список слов, поэтому он может пропустить сцену или найти лишнюю.
@@ -262,7 +267,8 @@ https://github.com/wewwaistyping/SLAYwrapped
 
 ## Приватность
 
-- Подсчёт идёт у тебя в браузере. Наружу ничего не уходит, пока ты не позовёшь шутника.
+- Подсчёт идёт у тебя в браузере. Из чатов наружу ничего не уходит, пока ты не позовёшь шутника, и тогда уходит только короткая папочка, описанная выше.
+- Когда открываются итоги, браузер загружает два шрифта с Google Fonts (Bricolage Grotesque и Instrument Serif). Как при любом запросе к сайту, Google видит твой IP-адрес. Ничего из чатов туда не уходит.
 - Подсчёт хранится в хранилище браузера, а не в файлах таверны.
 - На сохранённой карточке портреты и имена топ-3, шесть цифр и слово года. Посмотри на неё, прежде чем выкладывать.
 - Картинки в альбоме сначала заблюрены.
@@ -276,4 +282,4 @@ https://github.com/wewwaistyping/SLAYwrapped
 
 ## Авторы
 
-wewwa (@wewwajai) и Claude.
+wewwa ([@wewwajai](https://t.me/wewwajai)) и Claude.
