@@ -134,6 +134,11 @@ const BLAND_EN = /^(?:fingers?|hands?|eyes?|head|shoulders?|back|knees?|face|pal
 const NOUN_LY = /^(?:family|jelly|lily|holly|ally|bully|rally|reply|supply|assembly|butterfly|firefly|anomaly|monopoly|melancholy|folly)$/;
 const bland = w => /[а-яё]/.test(w) ? BLAND_RU.test(w) || ADV_RU.has(w) || (ADJ_RU.test(w) && !NOUN_RU.test(w)) : BLAND_EN.test(w) || (/^[a-z]{3,}ly$/.test(w) && !NOUN_LY.test(w));
 
+// латинское имя с затесавшейся кириллической буквой («Sаsuke» с русской «а») приводим к латинице, иначе это для склейки другое имя.
+// Трогаем только слова, где смешаны оба алфавита: обычные русские имена не меняются
+const LOOKALIKE = { а: 'a', в: 'b', е: 'e', ё: 'e', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', у: 'y', х: 'x', і: 'i' };
+const sameLetters = w => /[a-z]/.test(w) && /[а-яёі]/.test(w) ? w.replace(/[авеёкмнорстухі]/g, ch => LOOKALIKE[ch]) : w;
+
 // делит сообщение игрока на ООС и роль
 const split = t => {
     t = t.trim();
@@ -194,7 +199,7 @@ async function listChats(ctx, post, onList, light, year) {
             if (!id) continue;
             // чат закончился раньше нужного года: скачивать его незачем, хватит даты и числа сообщений
             const last = f.last_mes ? parseDate(f.last_mes) : null;
-            out.push({ id, dir: ch.avatar.replace(/\.[^.]+$/, ''), avatar: ch.avatar, old: last && last.getFullYear() < year ? { last, items: +f.chat_items || 0 } : null, get: () => post('/api/chats/get', { ch_name: ch.name, file_name: id, avatar_url: ch.avatar }) });
+            out.push({ id, dir: ch.avatar.replace(/\.[^.]+$/, ''), avatar: ch.avatar, card: ch.name, old: last && last.getFullYear() < year ? { last, items: +f.chat_items || 0 } : null, get: () => post('/api/chats/get', { ch_name: ch.name, file_name: id, avatar_url: ch.avatar }) });
         }
     });
     for (const g of ctx.groups || []) {
@@ -238,7 +243,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         if (h < list[mi][0]) list[mi] = [h, t];
     };
 
-    const person = (dir, avatar) => C[dir] ??= { dir, avatar, names: {}, all: 0, allUser: 0, y: 0, yUser: 0, words: 0, yReal: 0, days: new Set(), months: Array(12).fill(0), firstEver: null, lastEver: null, onlyImages: true, last: null };
+    const person = (dir, avatar, card) => C[dir] ??= { dir, avatar, card, names: {}, all: 0, allUser: 0, y: 0, yUser: 0, words: 0, yReal: 0, days: new Set(), months: Array(12).fill(0), firstEver: null, lastEver: null, onlyImages: true, last: null };
 
     const takeBot = (m, c, d) => {
         const txt = clean(m.mes), w = wordsOf(txt), tech = hideDirs.has(c.dir);
@@ -312,7 +317,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
     const breathe = () => new Promise(r => { const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); r(); }; ch.port2.postMessage(0); });
     let tick = performance.now();
     const takeChat = async (f, chat) => {
-        const c = person(f.dir, f.avatar);
+        const c = person(f.dir, f.avatar, f.card);
         let userYet = false; // всё, что бот написал до первой реплики игрока, это приветствие автора карточки
         let idx = 0, hotAt = -99; // сцена: откровенные сообщения подряд. Новая начинается, если восемь сообщений до этого было тихо
         for (const m of chat) {
@@ -375,7 +380,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         }
     };
     for (const f of listed) if (f.old) {
-        const c = person(f.dir, f.avatar);
+        const c = person(f.dir, f.avatar, f.card);
         c.all += f.old.items; c.allUser += f.old.items >> 1; c.onlyImages = false;
         if (!c.firstEver || f.old.last < c.firstEver) c.firstEver = f.old.last;
         if (!c.lastEver || f.old.last > c.lastEver) c.lastEver = f.old.last;
@@ -408,12 +413,13 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
     if (!sum.total) return { empty: true, files: files.length };
 
     // версии одной карточки считаем одним человеком
-    const nameOf = c => c.dir.startsWith('group:') ? c.dir.slice(6) : top1(c.names)?.[0] || c.dir; // у группы своё название, а не имя самого разговорчивого участника
-    // версии одной карточки: «Mira», «Mira ALT», «Mira Kovacs 2» один человек, «Mira Lund» другой.
+    // у группы своё название, а не имя самого разговорчивого участника. Если в сообщениях имени нет, берём имя карточки, а не файла («Mira1.png»)
+    const nameOf = c => c.dir.startsWith('group:') ? c.dir.slice(6) : top1(c.names)?.[0] || c.card || c.dir;
+    // версии одной карточки: «Mira», «Mira ALT», «Mira Kovacs 2», «Mira2», «mira_kovacs» один человек, «Mira Lund» другой.
     // хвосты версий (слова капсом, числа, скобки, всё после |) отбрасываются, короткое имя должно быть началом длинного
-    const tokens = c => nameOf(c).replace(/[(\[].*?[)\]]/g, ' ').split(/[|￤]/)[0].trim().split(/\s+/)
+    const tokens = c => nameOf(c).replace(/[(\[].*?[)\]]/g, ' ').split(/[|￤]/)[0].trim().split(/[\s_]+/)
         .filter((w, i) => i === 0 || !/^[^\p{Ll}]+$/u.test(w))
-        .map(w => w.toLowerCase().replace(/[^\p{L}\p{N}'-]/gu, '')).filter(Boolean);
+        .map(w => sameLetters(w.toLowerCase().replace(/[^\p{L}\p{N}'-]/gu, '').replace(/(?<=\p{L})\d+$/u, ''))).filter(Boolean);
     const groups = [], isPrefix = (a, b) => a.every((w, i) => w === b[i]);
     // длинные имена первыми: «Mira» потом пристанет к самой активной из подходящих Мир
     for (const x of Object.values(C).map(c => ({ c, t: tokens(c) })).sort((a, b) => b.t.length - a.t.length)) {
