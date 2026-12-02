@@ -83,10 +83,11 @@ With the host you also get six more slides, an archetype on the final card and n
 - **Branches.** Branches repeat the messages they were made from. The same message (same character, same timestamp) is counted once.
 - **Greetings.** Whatever the bot wrote before your first message in a chat is the card's greeting. It is not counted as a bot reply, its words and swipes are not counted either.
 - **Card versions.** "Mira", "Mira ALT" and "Mira 2" are one character, "Mira Lund" is another. The shorter name must be the start of the longer one. Tails in capitals, numbers, anything in brackets and anything after `|` are ignored. A card for several characters ("Mira and Kai", "Mira & Kai", "Mira x Kai", "Mira/Kai", "Mira, Kai") is never merged with anyone.
+- **Group chats.** Each reply goes to the character who wrote it, on top of their one-on-one chats. Your message goes to the character who answered it, or to the one who spoke before you if nobody answered. A character whose card was deleted is counted by name, without a portrait.
 - **Characters of the year.** A card counts if you exchanged at least one message with it besides the greeting.
 - **Words.** Only the visible text of a message is counted. Not counted: thinking blocks (`<think>`, `<thinking>` and any other non-HTML tag), trackers and status panels (tables, code blocks, boxed `div`s, lines like `Time: …` or `a | b | c`, capitalised labels like `[STEP 1:]`), and links. Reasoning that SillyTavern keeps separately is not counted. HTML formatting is stripped and the text inside it stays. The Done screen lists the tags that were cut. If your prose lives in one of them, or a tracker slipped through, name the tag under "Thinking blocks and tags" and count again.
 - **Helper bot.** A card you use for pictures, edits and advice rather than roleplay. Tick it under "Helper bot": its messages count toward the totals, but it stays out of the rankings, the quiz, the month leaders, the clichés, the first message and the sessions. Cards with "helper" or "assistant" in the name are ticked as a first guess.
-- **SillyTavern's built-in Assistant** is not counted at all.
+- **SillyTavern's built-in Assistant** is not counted at all. A card of your own that you set as the welcome-screen assistant is counted like any other.
 - **Personas.** SillyTavern writes the persona's name and avatar into each of your messages. Versions of a persona are merged by name, case aside, so "Mira" and "Мира" stay two personas. A look is a distinct picture: avatar files with the same image count as one look. Messages to the helper bot are left out. The slide shows up from 30 messages.
 - **Tokens.** A sample of 80 messages per side is measured to get tokens per character. On Chat Completion SillyTavern's own tokenizer for your model does it. On Text Completion it is SillyTavern's built-in Llama 3 tokenizer, so the sample never goes to your backend. If the tokenizer does not answer, the estimate is 3.35 characters per token.
 - **Clichés.** 38 patterns in Russian and English: "smell of ozone", "white knuckles", "breath hitched", "a smile that didn't reach the eyes", "not X, but Y" and so on. Counted in the bots' replies and in the roleplay part of yours, per thousand words.
@@ -133,7 +134,6 @@ The answer is saved with the count. It is written in one language: switch the la
 - The fonts (Bricolage Grotesque, Instrument Serif) have no Cyrillic, so Russian text uses your system fonts.
 - Clichés and smut are found by word lists, so the numbers are approximate.
 - Deleted messages are not counted. Chats of deleted cards are not visible to SillyTavern and are not counted either.
-- A group chat is counted under the group's name.
 
 ## More from me
 
@@ -235,10 +235,11 @@ https://github.com/wewwaistyping/SLAYwrapped
 - **Ветки.** Ветка повторяет сообщения, из которых её сделали. Одно и то же сообщение (тот же персонаж, то же время) считается один раз.
 - **Приветствия.** Всё, что бот написал до твоего первого сообщения в чате, это приветствие карточки. Ответом бота оно не считается, его слова и свайпы тоже.
 - **Версии карточки.** "Mira", "Mira ALT" и "Mira 2" это один персонаж, "Mira Lund" другой. Короткое имя должно быть началом длинного. Хвосты капсом, числа, всё в скобках и всё после `|` не учитываются. Карточка на нескольких персонажей ("Mira и Kai", "Mira & Kai", "Mira x Kai", "Mira/Kai", "Mira, Kai") ни с кем не склеивается.
+- **Групповые чаты.** Каждый ответ засчитывается персонажу, который его написал, вместе с его личными чатами. Твоё сообщение засчитывается тому, кто на него ответил, а если никто не ответил, тому, кто говорил перед тобой. Персонаж, чью карточку удалили, считается по имени, без портрета.
 - **Персонажи года.** Карточка считается, если с ней было хотя бы одно сообщение кроме приветствия.
 - **Слова.** Считается только видимый текст сообщения. Не считаются: думалки (`<think>`, `<thinking>` и любой другой не-HTML тег), трекеры и панели статуса (таблицы, блоки кода, оформленные `div`, строки вида `Время: …` или `a | b | c`, служебные метки капсом вроде `[STEP 1:]`) и ссылки. Размышления, которые таверна хранит отдельно, тоже не считаются. HTML-разметка снимается, текст внутри неё остаётся. На экране "Готово" видно, какие теги вырезаны. Если в одном из них твоя проза или, наоборот, трекер проскочил, впиши тег в "Думалки и теги" и посчитай заново.
 - **Бот-помощник.** Карточка, у которой ты просишь картинки, правки и советы, а не играешь. Отметь её в "Бот-помощник": её сообщения войдут в общий счёт, но в рейтинги, вопрос, лидеров месяцев, штампы, первое сообщение и сессии она не попадёт. Карточки с "helper", "assistant", "помощник" или "ассистент" в имени отмечены заранее, как первая догадка.
-- **Встроенный ассистент таверны** не считается вообще.
+- **Встроенный ассистент таверны** не считается вообще. Своя карточка, выбранная ассистентом стартового экрана, считается как обычная.
 - **Персоны.** Таверна записывает в каждое твоё сообщение имя персоны и её аватарку. Версии персоны склеиваются по имени без учёта регистра, поэтому "Mira" и "Мира" останутся двумя персонами. Образ это отдельная картинка: файлы аватарок с одной и той же картинкой считаются одним образом. Сообщения боту-помощнику не учитываются. Слайд появляется от 30 сообщений.
 - **Токены.** Токенайзер меряет по 80 сообщений с каждой стороны, отсюда токенов на знак. В Chat Completion это делает токенайзер таверны под твою модель. В Text Completion встроенный в таверну токенайзер Llama 3, поэтому кусочки чатов не уходят на твой бэкенд. Если токенайзер не ответил, берётся 3,35 знака на токен.
 - **Штампы.** 38 шаблонов на русском и английском: "запах озона", "костяшки побелели", "дыхание сбилось", "улыбка не коснулась глаз", "не X, а Y" и так далее. Считаются в ответах ботов и в ролевой части твоих сообщений, на тысячу слов.
@@ -285,7 +286,6 @@ https://github.com/wewwaistyping/SLAYwrapped
 - В шрифтах (Bricolage Grotesque, Instrument Serif) нет кириллицы, поэтому русский текст набирается системными шрифтами.
 - Штампы и смут ищутся по спискам слов, цифры приблизительные.
 - Удалённые сообщения не считаются. Чаты удалённых карточек таверна не видит, их тоже не считаем.
-- Групповой чат считается под названием группы.
 
 ## Другие расширения wewwa
 

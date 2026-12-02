@@ -184,12 +184,10 @@ async function pool(items, n, fn) {
     await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (next < items.length) { const i = next++; await fn(items[i], i); } }));
 }
 
-// встроенный ассистент Таверны (кнопка на стартовом экране) не считается вообще: его карточка создаётся сама
+// встроенный ассистент Таверны (кнопка на стартовом экране) не считается вообще: его карточка создаётся сама.
+// Если ассистентом на стартовом экране выбрали свою карточку, это обычный персонаж, часто основной в ролке: его считаем
 export function ourChars(ctx = SillyTavern.getContext()) {
-    let mine = null;
-    try { mine = ctx.accountStorage?.getItem('assistant'); } catch { /* старая таверна */ }
-    const builtIn = new Set(['default_Assistant.png', mine].filter(Boolean));
-    return (ctx.characters || []).filter(ch => !builtIn.has(ch.avatar));
+    return (ctx.characters || []).filter(ch => ch.avatar !== 'default_Assistant.png');
 }
 
 async function listChats(ctx, post, onList, light, year) {
@@ -211,7 +209,7 @@ async function listChats(ctx, post, onList, light, year) {
         }
     });
     for (const g of ctx.groups || []) {
-        for (const id of g.chats || []) out.push({ id: String(id), dir: 'group:' + g.name, avatar: null, group: g.name, get: () => post('/api/chats/group/get', { id }) });
+        for (const id of g.chats || []) out.push({ id: String(id), dir: 'group:' + g.name, avatar: null, group: g.name, members: Array.isArray(g.members) ? g.members : [], get: () => post('/api/chats/group/get', { id }) });
     }
     return out;
 }
@@ -249,6 +247,30 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
         let mi = 0;
         for (let i = 1; i < 80; i++) if (list[i][0] > list[mi][0]) mi = i;
         if (h < list[mi][0]) list[mi] = [h, t];
+    };
+
+    // групповой чат: каждая реплика засчитывается персонажу, который её написал (в сообщении лежит файл его карточки),
+    // твоя реплика тому, кто ответил следующим, а если после тебя никто не ответил, тому, кто говорил перед тобой.
+    // Так персонажи из групп попадают в рейтинги вместе со своими личными чатами, а не уходят безликой «группе»
+    // имя без регистра и значков над буквами: «Renee» в сообщении это карточка «Renée»
+    const fold = s => String(s).normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const cardByFile = new Map(), cardByName = new Map();
+    for (const ch of ctx?.characters || []) { if (!ch?.avatar) continue; cardByFile.set(ch.avatar, ch); if (ch.name && !cardByName.has(fold(ch.name))) cardByName.set(fold(ch.name), ch.avatar); }
+    const groupWho = (f, chat) => {
+        const inGroup = new Map();
+        for (const a of f.members) { const ch = cardByFile.get(a); if (ch?.name && !inGroup.has(fold(ch.name))) inGroup.set(fold(ch.name), a); }
+        const of = m => {
+            const nm = typeof m.name === 'string' ? m.name.replace(/\s+/g, ' ').trim() : '';
+            const a = (typeof m.original_avatar === 'string' && m.original_avatar) || (nm && (inGroup.get(fold(nm)) || cardByName.get(fold(nm))));
+            if (a) { const ch = cardByFile.get(a); return [a.replace(/\.[^.]+$/, ''), ch ? a : null, ch?.name || nm || null]; } // карточку удалили: считаем без портрета
+            return nm ? ['name:' + nm, null, nm] : null;
+        };
+        const who = chat.map(m => m && !m.is_user && typeof m.mes === 'string' && !m.extra?.type ? of(m) : null);
+        let near = null;
+        for (let i = who.length - 1; i >= 0; i--) { if (chat[i]?.is_user) who[i] = near; else if (who[i]) near = who[i]; }
+        near = null;
+        for (let i = 0; i < who.length; i++) { if (chat[i]?.is_user) who[i] ??= near; else if (who[i]) near = who[i]; }
+        return who;
     };
 
     const person = (dir, avatar, card) => C[dir] ??= { dir, avatar, card, names: bag(), all: 0, allUser: 0, y: 0, yUser: 0, words: 0, yReal: 0, days: new Set(), months: Array(12).fill(0), firstEver: null, lastEver: null, onlyImages: true, last: null };
@@ -325,7 +347,8 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
     const breathe = () => new Promise(r => { const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); r(); }; ch.port2.postMessage(0); });
     let tick = performance.now();
     const takeChat = async (f, chat) => {
-        const c = person(f.dir, f.avatar, f.card);
+        const who = Array.isArray(f.members) ? groupWho(f, chat) : null;
+        const one = who ? null : person(f.dir, f.avatar, f.card);
         let userYet = false; // всё, что бот написал до первой реплики игрока, это приветствие автора карточки
         let idx = 0, hotAt = -99; // сцена: откровенные сообщения подряд. Новая начинается, если восемь сообщений до этого было тихо
         for (const m of chat) {
@@ -335,6 +358,7 @@ export async function runCount({ year, onProgress, onList, isCancelled, skip, ke
             if (typeof m?.mes !== 'string' || !m.mes.trim() || !m.send_date || m.extra?.type) continue;
             const d = parseDate(m.send_date);
             if (!d) continue;
+            const s = who?.[idx - 1], c = one || (s ? person(...s) : person(f.dir, null, f.group)); // в группе никто не ответил: как раньше, под названием группы
             if (m.is_user) userYet = true;
             const greeting = !m.is_user && !userYet;
             // ветки чата повторяют сообщения: одно и то же у одного персонажа в ту же секунду считаем один раз.
