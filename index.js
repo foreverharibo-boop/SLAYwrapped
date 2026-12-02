@@ -32,14 +32,14 @@ const saveCache = async () => { try { if (R) await HOST.cache.set(cacheKey(R.yea
 const loadCache = async y => { try { const c = await HOST.cache.get(cacheKey(y)); return c && (c.v ?? 1) === CACHE_V ? c : null; } catch { return null; } };
 // ответ шутника написан на одном языке: при другом языке итогов он не показывается, но и не теряется
 const jk = () => (joker.lang || 'ru') === lang() ? joker : NO_JOKER;
-const ago = t => new Date(t).toLocaleDateString(tr('ru-RU', 'en-US'), { day: 'numeric', month: 'long' });
+const ago = t => new Date(t).toLocaleDateString(tr('ru-RU', 'en-US', 'ko-KR'), { day: 'numeric', month: 'long' });
 
 // ---------- плавающая кнопка ----------
 
 const fab = document.createElement('button');
 fab.id = 'swr_fab';
 fab.type = 'button';
-fab.title = tr('Итоги года', 'Year in review');
+fab.title = tr('Итоги года', 'Year in review', '올해의 기록');
 fab.innerHTML = '<i class="fa-solid fa-gift"></i>';
 
 const root = document.createElement('div');
@@ -74,7 +74,7 @@ fab.addEventListener('click', () => { if (!moved) open(); });
 
 function switchLang(l) {
     s.lang = l; setLang(l); HOST.save();
-    fab.title = tr('Итоги года', 'Year in review');
+    fab.title = tr('Итоги года', 'Year in review', '올해의 기록');
 }
 
 function open() {
@@ -89,26 +89,26 @@ function open() {
 function close() { cancelled = true; root.hidden = true; root.innerHTML = ''; root.style.background = ''; nav = null; clearTimeout(timer); }
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const frame = html => { root.style.background = ''; nav = null; root.innerHTML = `<button class="swr-x" type="button" aria-label="${tr('Закрыть', 'Close')}"><i class="fa-solid fa-xmark"></i></button><div class="swr-page">${html}</div>`; root.querySelector('.swr-x').onclick = close; };
+const frame = html => { root.style.background = ''; nav = null; root.innerHTML = `<button class="swr-x" type="button" aria-label="${tr('Закрыть', 'Close', '닫기')}"><i class="fa-solid fa-xmark"></i></button><div class="swr-page">${html}</div>`; root.querySelector('.swr-x').onclick = close; };
 
 function screenStart() {
     const now = new Date(), y = now.getFullYear(), jan = now.getMonth() === 0; // в январе подводят итоги прошлого года
-    frame(`<h1>${tr('Итоги', 'Wrapped')} ${jan ? y - 1 : y}</h1><span class="swr-ver">SLAYwrapped ${VERSION}</span>
-<p>${tr('Посчитаем все твои чаты за год. Всё считается здесь, на твоём устройстве, модель не участвует и наружу ничего не уходит.', 'We will count all your chats for the year. Everything is counted here, on your device. No model is involved and nothing leaves it.')}</p>
-${HOST.lang ? '' : '<label>Язык / Language<select id="swr_l"><option value="ru">Русский</option><option value="en">English</option></select></label>'}
+    frame(`<h1>${tr('Итоги', 'Wrapped', '올해의 기록')} ${jan ? y - 1 : y}</h1><span class="swr-ver">SLAYwrapped ${VERSION}</span>
+<p>${tr('Посчитаем все твои чаты за год. Всё считается здесь, на твоём устройстве, модель не участвует и наружу ничего не уходит.', 'We will count all your chats for the year. Everything is counted here, on your device. No model is involved and nothing leaves it.', '한 해 동안의 채팅을 모두 집계해 볼게. 집계는 이 기기 안에서만 진행돼. AI 모델을 사용하지 않고, 채팅 내용도 외부로 보내지 않아.')}</p>
+${HOST.lang ? '' : '<label>Язык / Language / 언어<select id="swr_l"><option value="ru">Русский</option><option value="en">English</option><option value="ko">한국어</option></select></label>'}
 ${lang() === 'ru' ? '<label>Как к тебе обращаться<select id="swr_g"><option value="f">Ты написала</option><option value="m">Ты написал</option></select></label>' : ''}
-<label>${tr('Какой год', 'Which year')}<select id="swr_y"><option>${y}</option><option>${y - 1}</option></select></label>
-<details><summary>${tr('Думалки и теги', 'Thinking blocks and tags')}</summary>
-<p class="swr-fine">${tr('Блоки в нестандартных тегах (&lt;thinking&gt;, трекеры) не считаются сами. Если нужно уточнить, перечисли теги через запятую.', 'Blocks in non-standard tags (&lt;thinking&gt;, trackers) are skipped automatically. To adjust that, list tags separated by commas.')}</p>
-<label>${tr('Точно думалка или трекер, вырезать', 'Definitely thinking or a tracker, cut it')}<input id="swr_skip" placeholder="thinking, analysis"></label>
-<label>${tr('Здесь лежит проза, не вырезать', 'This holds prose, keep it')}<input id="swr_keep" placeholder="story"></label>
+<label>${tr('Какой год', 'Which year', '집계할 연도')}<select id="swr_y"><option>${y}</option><option>${y - 1}</option></select></label>
+<details><summary>${tr('Думалки и теги', 'Thinking blocks and tags', '추론 블록과 태그')}</summary>
+<p class="swr-fine">${tr('Блоки в нестандартных тегах (&lt;thinking&gt;, трекеры) не считаются сами. Если нужно уточнить, перечисли теги через запятую.', 'Blocks in non-standard tags (&lt;thinking&gt;, trackers) are skipped automatically. To adjust that, list tags separated by commas.', '비표준 태그 안의 블록(&lt;thinking&gt;, 상태창 등)은 자동으로 제외해. 직접 조정하려면 태그 이름을 쉼표로 구분해서 입력해 줘.')}</p>
+<label>${tr('Точно думалка или трекер, вырезать', 'Definitely thinking or a tracker, cut it', '추론·상태창으로 보고 제외할 태그')}<input id="swr_skip" placeholder="thinking, analysis"></label>
+<label>${tr('Здесь лежит проза, не вырезать', 'This holds prose, keep it', '본문으로 보고 유지할 태그')}<input id="swr_keep" placeholder="story"></label>
 </details>
 <details id="swr_hd"><summary id="swr_hs"></summary>
-<p class="swr-fine">${tr('Есть карточка, с которой ты не играешь, а просишь картинки, правки и советы? Отметь её. Сообщения с ней войдут в общий счёт, но в рейтинги персонажей и в штампы она не попадёт.', 'Got a card you do not play with but ask for pictures, edits and advice? Tick it. Its messages count toward the totals, but it stays out of character rankings and clichés.')}</p>
-<input id="swr_hf" placeholder="${tr('найти по имени', 'search by name')}">
+<p class="swr-fine">${tr('Есть карточка, с которой ты не играешь, а просишь картинки, правки и советы? Отметь её. Сообщения с ней войдут в общий счёт, но в рейтинги персонажей и в штампы она не попадёт.', 'Got a card you do not play with but ask for pictures, edits and advice? Tick it. Its messages count toward the totals, but it stays out of character rankings and clichés.', 'RP 대신 이미지 생성, 수정, 조언을 부탁하는 카드가 있어? 선택하면 전체 집계에는 포함하지만 캐릭터 순위와 클리셰 집계에서는 제외해.')}</p>
+<input id="swr_hf" placeholder="${tr('найти по имени', 'search by name', '이름으로 검색')}">
 <div class="swr-list" id="swr_hl"></div>
 </details>
-<button class="swr-go" id="swr_run">${tr('Посчитать', 'Count')}</button>
+<button class="swr-go" id="swr_run">${tr('Посчитать', 'Count', '집계하기')}</button>
 <button class="swr-alt" id="swr_old" hidden></button>
 <button class="swr-link" id="swr_forget" hidden></button>`);
     const lSel = root.querySelector('#swr_l');
@@ -121,9 +121,9 @@ ${lang() === 'ru' ? '<label>Как к тебе обращаться<select id="s
     const picked = new Set(s.helpers.filter(k => cards.some(c => c.key === k)));
     const hl = root.querySelector('#swr_hl'), hf = root.querySelector('#swr_hf'), hs = root.querySelector('#swr_hs');
     const drawHelpers = () => {
-        const q = hf.value.trim().toLowerCase(), title = tr('Бот-помощник', 'Helper bot');
+        const q = hf.value.trim().toLowerCase(), title = tr('Бот-помощник', 'Helper bot', '도우미 봇');
         const list = cards.filter(c => !q || c.name.toLowerCase().includes(q)).sort((a, b) => picked.has(b.key) - picked.has(a.key)).slice(0, 60);
-        hl.innerHTML = list.map(c => `<label class="swr-c"><input type="checkbox" value="${esc(c.key)}"${picked.has(c.key) ? ' checked' : ''}> ${esc(c.name)}</label>`).join('') || `<p class="swr-fine">${tr('Никого не нашлось.', 'Nobody found.')}</p>`;
+        hl.innerHTML = list.map(c => `<label class="swr-c"><input type="checkbox" value="${esc(c.key)}"${picked.has(c.key) ? ' checked' : ''}> ${esc(c.name)}</label>`).join('') || `<p class="swr-fine">${tr('Никого не нашлось.', 'Nobody found.', '검색 결과가 없어.')}</p>`;
         hs.textContent = picked.size ? `${title}: ${[...new Set(cards.filter(c => picked.has(c.key)).map(c => c.name))].join(', ')}` : title;
     };
     hl.onchange = e => { e.target.checked ? picked.add(e.target.value) : picked.delete(e.target.value); drawHelpers(); };
@@ -141,9 +141,9 @@ ${lang() === 'ru' ? '<label>Как к тебе обращаться<select id="s
         if (!c?.R) return;
         // подсчёт хранится в этом браузере. Если его делала другая версия, цифры могут отличаться от новых
         const stale = c.ver !== VERSION;
-        old.textContent = tr(`Открыть подсчёт от ${ago(c.at)}`, `Open the count from ${ago(c.at)}`) + (stale ? tr(' (старая версия, лучше пересчитать)', ' (older version, better recount)') : '');
+        old.textContent = tr(`Открыть подсчёт от ${ago(c.at)}`, `Open the count from ${ago(c.at)}`, `${ago(c.at)} 집계 열기`) + (stale ? tr(' (старая версия, лучше пересчитать)', ' (older version, better recount)', ' (이전 버전의 집계야. 다시 집계하는 걸 권장해)') : '');
         forget.hidden = false;
-        forget.textContent = tr('Удалить сохранённый подсчёт', 'Delete the saved count');
+        forget.textContent = tr('Удалить сохранённый подсчёт', 'Delete the saved count', '저장된 집계 삭제');
         forget.onclick = async () => { try { await HOST.cache.del(cacheKey(+ySel.value)); } catch { /* нечего удалять */ } old.hidden = forget.hidden = true; };
         // шутки написаны на одном языке: если язык сменили, старый ответ шутника не показываем
         old.onclick = () => { R = c.R; joker = { ...NO_JOKER, ...(c.joker || {}) }; screenReady(); };
@@ -207,7 +207,7 @@ async function rerollPic(k, fig) {
         if (!await warmOne(c.url)) continue;
         pics[k] = c;
         fig.querySelector('.ph').style.backgroundImage = `url('${small.get(c.url) || c.url}')`;
-        fig.querySelector('figcaption').textContent = (c.rnd ? tr('рандом: ', 'random: ') : '') + c.name.replace(/\s+/g, ' ').trim();
+        fig.querySelector('figcaption').textContent = (c.rnd ? tr('рандом: ', 'random: ', '랜덤: ') : '') + c.name.replace(/\s+/g, ' ').trim();
         fig.classList.add('blurred'); // что на новой картинке, тоже неизвестно
         break;
     }
@@ -246,47 +246,47 @@ async function screenCount(year) {
     const WAIT = tr(['Считаем твои грехи', 'Пересчитываем тире', 'Ищем запах озона', 'Открываем форточку', 'Опрашиваем свидетелей', 'Считаем кивки',
         'Ощущаем возвращение домой', 'Белим костяшки пальцев', 'Это был не подсчёт, это было наблюдение', 'Господи, ты это читаешь?', 'Раскайфовываемся'],
         ['Counting your sins', 'Recounting the em dashes', 'Sniffing for ozone', 'Opening a window', 'Questioning witnesses', 'Counting the nods',
-        'Feeling like coming home', 'Whitening our knuckles', 'It wasn\'t a count, it was an observation', 'God, are you reading this?', 'Coming down from the high']);
-    frame(`<h1 id="swr_w">${WAIT[0]}</h1><div class="swr-bar"><i></i></div><p id="swr_p">${tr('Собираем список чатов…', 'Collecting the chat list…')}</p>`);
+        'Feeling like coming home', 'Whitening our knuckles', 'It wasn\'t a count, it was an observation', 'God, are you reading this?', 'Coming down from the high'], ['죄목을 세는 중', '대시를 다시 세는 중', '오존 냄새를 찾는 중', '창문을 여는 중', '목격자를 조사하는 중', '끄덕인 횟수를 세는 중', '집에 돌아온 듯한 기분을 느끼는 중', '손마디를 하얗게 만드는 중', '이건 집계가 아니라 관찰이었다', '설마 이걸 읽고 있어?', '흥분을 가라앉히는 중']);
+    frame(`<h1 id="swr_w">${WAIT[0]}</h1><div class="swr-bar"><i></i></div><p id="swr_p">${tr('Собираем список чатов…', 'Collecting the chat list…', '채팅 목록을 모으는 중…')}</p>`);
     const bar = root.querySelector('.swr-bar i'), p = root.querySelector('#swr_p'), w = root.querySelector('#swr_w');
     let n = 0;
     const t = setInterval(() => { if (w.isConnected) w.textContent = WAIT[++n % WAIT.length]; }, 2500);
-    const back = `<button class="swr-go" id="swr_back">${tr('Назад', 'Back')}</button>`;
+    const back = `<button class="swr-go" id="swr_back">${tr('Назад', 'Back', '뒤로')}</button>`;
     try {
         const res = await runCount({
             year, skip: s.skipTags, keep: s.keepTags, hideTop: s.helpers || [], light: LIGHT, source: HOST.source, tokens: HOST.tokens, isCancelled: () => cancelled || my !== runId || !root.isConnected,
-            onList: (i, all) => { bar.style.width = i / all * 100 + '%'; p.textContent = tr(`Ищем чаты: карточка ${i} из ${all}`, `Looking for chats: card ${i} of ${all}`); },
-            onProgress: (i, all) => { bar.style.width = i / all * 100 + '%'; p.textContent = tr(`Чат ${i} из ${all}`, `Chat ${i} of ${all}`); },
+            onList: (i, all) => { bar.style.width = i / all * 100 + '%'; p.textContent = tr(`Ищем чаты: карточка ${i} из ${all}`, `Looking for chats: card ${i} of ${all}`, `채팅 찾는 중: 카드 ${all}개 중 ${i}개`); },
+            onProgress: (i, all) => { bar.style.width = i / all * 100 + '%'; p.textContent = tr(`Чат ${i} из ${all}`, `Chat ${i} of ${all}`, `채팅 ${all}개 중 ${i}개`); },
         });
         if (!res || my !== runId) return;
-        if (res.empty) { frame(`<h1>${tr('Пусто', 'Empty')}</h1><p>${tr(`За ${year} год сообщений не нашлось. Прочитано файлов: ${res.files}.`, `No messages found for ${year}. Files read: ${res.files}.`)}</p>${back}`); root.querySelector('#swr_back').onclick = screenStart; return; }
+        if (res.empty) { frame(`<h1>${tr('Пусто', 'Empty', '기록이 없어')}</h1><p>${tr(`За ${year} год сообщений не нашлось. Прочитано файлов: ${res.files}.`, `No messages found for ${year}. Files read: ${res.files}.`, `${year}년 메시지를 찾지 못했어. 읽은 파일: ${res.files}개.`)}</p>${back}`); root.querySelector('#swr_back').onclick = screenStart; return; }
         R = res; joker = { ...NO_JOKER };
         saveCache();
         screenReady();
     } catch (e) {
         console.error('[SLAYwrapped]', e);
         if (my !== runId || root.hidden) return;
-        frame(`<h1>${tr('Не вышло', 'That failed')}</h1><p>${esc(e.message || e)}</p>${back}`);
+        frame(`<h1>${tr('Не вышло', 'That failed', '실패했어')}</h1><p>${esc(e.message || e)}</p>${back}`);
         root.querySelector('#swr_back').onclick = screenStart;
     } finally { clearInterval(t); }
 }
 
 function screenReady() {
     const joker = jk(), ok = !!joker.slots.length || !!Object.keys(joker.lines || {}).length, own = joker.slots.filter(x => !x.auto).length, re = Object.keys(joker.lines || {}).length;
-    frame(`<h1>${tr('Готово', 'Done')}</h1>
-<p>${tr(`${fmt(R.total)} сообщений, ${R.files} файлов, ${R.sec} сек.`, `${fmt(R.total)} messages, ${R.files} files, ${R.sec} sec.`)}${R.failed ? tr(` Не удалось прочитать чатов: ${R.failed}.`, ` Chats that could not be read: ${R.failed}.`) : ''}${R.skipped ? tr(` Чатов из прошлых лет не читали: ${R.skipped}.`, ` Chats from earlier years left unread: ${R.skipped}.`) : ''}${ok ? tr(` Шутник написал слайдов: ${own} из 6${joker.auto ? `, ещё ${joker.auto} собрано из цифр без шутки` : ''}, переписал подписей: ${re}.${joker.asked > 1 ? ' Понадобилось два запроса.' : ''}`, ` The host wrote ${own} of 6 slides${joker.auto ? `, ${joker.auto} more built from the numbers without a joke` : ''}, and rewrote ${re} captions.${joker.asked > 1 ? ' It took two requests.' : ''}`) : ''}</p>
-${R.helpers?.length ? `<p class="swr-fine">${tr('Вне рейтингов, как помощник', 'Off the rankings, as a helper')}: ${R.helpers.map(h => `${esc(h.name)} (${fmt(h.y)})`).join(', ')}.</p>` : ''}
-${R.cutTags.length ? `<p class="swr-fine">${tr('Не считались теги', 'Tags that were skipped')}: ${R.cutTags.map(([k, n]) => `${esc(k)} (${n})`).join(', ')}. ${tr('Если здесь твоя проза, укажи тег при новом подсчёте.', 'If your prose lives in one of them, name the tag on the next count.')}</p>` : ''}
-${joker.why?.length ? `<details><summary>${tr('Что шутник не осилил', 'What the host could not manage')}: ${joker.why.length}</summary><p class="swr-fine">${joker.why.map(esc).join('<br>')}</p></details>` : ''}
-${HOST.lang ? '' : '<label>Язык / Language<select id="swr_rl"><option value="ru">Русский</option><option value="en">English</option></select></label>'}
-<button class="swr-go" id="swr_show">${tr('Смотреть', 'Watch')}</button>
-<button class="swr-alt" id="swr_joke">${ok ? tr('Позвать шутника ещё раз', 'Call the host again') : tr('Позвать шутника', 'Call the host')}</button>
-<button class="swr-alt" id="swr_new">${tr('Посчитать заново', 'Count again')}</button>`);
+    frame(`<h1>${tr('Готово', 'Done', '집계 완료')}</h1>
+<p>${tr(`${fmt(R.total)} сообщений, ${R.files} файлов, ${R.sec} сек.`, `${fmt(R.total)} messages, ${R.files} files, ${R.sec} sec.`, `메시지 ${fmt(R.total)}개, 파일 ${R.files}개, ${R.sec}초.`)}${R.failed ? tr(` Не удалось прочитать чатов: ${R.failed}.`, ` Chats that could not be read: ${R.failed}.`, ` 읽지 못한 채팅: ${R.failed}개.`) : ''}${R.skipped ? tr(` Чатов из прошлых лет не читали: ${R.skipped}.`, ` Chats from earlier years left unread: ${R.skipped}.`, ` 이전 연도라 제외한 채팅: ${R.skipped}개.`) : ''}${ok ? tr(` Шутник написал слайдов: ${own} из 6${joker.auto ? `, ещё ${joker.auto} собрано из цифр без шутки` : ''}, переписал подписей: ${re}.${joker.asked > 1 ? ' Понадобилось два запроса.' : ''}`, ` The host wrote ${own} of 6 slides${joker.auto ? `, ${joker.auto} more built from the numbers without a joke` : ''}, and rewrote ${re} captions.${joker.asked > 1 ? ' It took two requests.' : ''}`, ` 진행자가 슬라이드 6개 중 ${own}개를 작성했어${joker.auto ? ` (추가 ${joker.auto}개는 멘트 없이 수치로 구성)` : ''}. 수정한 문구: ${re}개.${joker.asked > 1 ? ' 요청은 두 번 보냈어.' : ''}`) : ''}</p>
+${R.helpers?.length ? `<p class="swr-fine">${tr('Вне рейтингов, как помощник', 'Off the rankings, as a helper', '순위에서 제외한 도우미')}: ${R.helpers.map(h => `${esc(h.name)} (${fmt(h.y)})`).join(', ')}.</p>` : ''}
+${R.cutTags.length ? `<p class="swr-fine">${tr('Не считались теги', 'Tags that were skipped', '집계에서 제외한 태그')}: ${R.cutTags.map(([k, n]) => `${esc(k)} (${n})`).join(', ')}. ${tr('Если здесь твоя проза, укажи тег при новом подсчёте.', 'If your prose lives in one of them, name the tag on the next count.', '본문이 들어 있는 태그라면 다시 집계할 때 유지할 태그로 입력해 줘.')}</p>` : ''}
+${joker.why?.length ? `<details><summary>${tr('Что шутник не осилил', 'What the host could not manage', '진행자가 처리하지 못한 항목')}: ${joker.why.length}</summary><p class="swr-fine">${joker.why.map(esc).join('<br>')}</p></details>` : ''}
+${HOST.lang ? '' : '<label>Язык / Language / 언어<select id="swr_rl"><option value="ru">Русский</option><option value="en">English</option><option value="ko">한국어</option></select></label>'}
+<button class="swr-go" id="swr_show">${tr('Смотреть', 'Watch', '결과 보기')}</button>
+<button class="swr-alt" id="swr_joke">${ok ? tr('Позвать шутника ещё раз', 'Call the host again', '진행자 다시 부르기') : tr('Позвать шутника', 'Call the host', '진행자 부르기')}</button>
+<button class="swr-alt" id="swr_new">${tr('Посчитать заново', 'Count again', '다시 집계하기')}</button>`);
     // пока человек читает экран, выбираем картинки для альбома и ужимаем портреты
     const prep = pickPics().then(pickLooks).then(() => warmFaces(story().html)).catch(e => console.warn('[SLAYwrapped] картинки', e));
     const show = root.querySelector('#swr_show');
     show.onclick = async () => {
-        show.disabled = true; show.textContent = tr('Готовим картинки…', 'Preparing pictures…');
+        show.disabled = true; show.textContent = tr('Готовим картинки…', 'Preparing pictures…', '이미지 준비 중…');
         await Promise.race([prep, new Promise(r => setTimeout(r, 8000))]); // дольше восьми секунд не ждём: покажем с тем, что успело
         if (show.isConnected) screenStory();
     };
@@ -298,17 +298,17 @@ ${HOST.lang ? '' : '<label>Язык / Language<select id="swr_rl"><option value=
 }
 
 function screenJoker() {
-    frame(`<h1>${tr('Шутник', 'The host')}</h1>
-<p>${tr('Запрос к модели, которая сейчас подключена ' + HOST.place[0] + '. Чаты она не читает, только эту выжимку. Если каких-то слайдов не хватит, шутник спросит второй раз, уже только про них.', 'A request to the model currently connected ' + HOST.place[1] + '. It does not read your chats, only this digest. If some slides are missing, the host asks a second time, just for those.')}</p>
+    frame(`<h1>${tr('Шутник', 'The host', '진행자')}</h1>
+<p>${tr('Запрос к модели, которая сейчас подключена ' + HOST.place[0] + '. Чаты она не читает, только эту выжимку. Если каких-то слайдов не хватит, шутник спросит второй раз, уже только про них.', 'A request to the model currently connected ' + HOST.place[1] + '. It does not read your chats, only this digest. If some slides are missing, the host asks a second time, just for those.', `${HOST.name}에 현재 연결된 모델에 요청해. 채팅 전체 대신 이 요약만 전달해. 빠진 슬라이드가 있으면 그 부분만 한 번 더 요청해.`)}</p>
 <pre id="swr_folder"></pre>
-<details><summary>${tr('Показать запрос целиком', 'Show the full request')}</summary><pre id="swr_full"></pre></details>
-<label class="swr-c"><input type="checkbox" id="swr_pieces"> ${tr('Добавить кусочки моего текста', 'Add snippets of my own text')}</label>
-<label>${tr('Кто ведёт итоги', 'Who hosts the review')}<select id="swr_t">${Object.entries(PERSONAS).map(([k, c]) => `<option value="${k}">${tr(c.label, c.labelEn)}</option>`).join('')}</select></label>
+<details><summary>${tr('Показать запрос целиком', 'Show the full request', '전체 요청 보기')}</summary><pre id="swr_full"></pre></details>
+<label class="swr-c"><input type="checkbox" id="swr_pieces"> ${tr('Добавить кусочки моего текста', 'Add snippets of my own text', '내가 쓴 문장 일부 포함')}</label>
+<label>${tr('Кто ведёт итоги', 'Who hosts the review', '진행자 선택')}<select id="swr_t">${Object.entries(PERSONAS).map(([k, c]) => `<option value="${k}">${tr(c.label, c.labelEn, c.labelKo)}</option>`).join('')}</select></label>
 <p class="swr-fine" id="swr_voice"></p>
-<label id="swr_cw" hidden>${tr('Опиши ведущего: кто он и как пишет', 'Describe your host: who they are and how they write')}<textarea id="swr_cv" maxlength="3000" placeholder="${tr('Например: строгая учительница литературы. Ставит оценку каждому слайду, вздыхает над штампами и хвалит редкие удачные слова', 'For example: a strict literature teacher. Grades every slide, sighs at clichés and praises the rare good word')}"></textarea></label>
+<label id="swr_cw" hidden>${tr('Опиши ведущего: кто он и как пишет', 'Describe your host: who they are and how they write', '진행자가 누구인지, 어떤 말투인지 적어 줘')}<textarea id="swr_cv" maxlength="3000" placeholder="${tr('Например: строгая учительница литературы. Ставит оценку каждому слайду, вздыхает над штампами и хвалит редкие удачные слова', 'For example: a strict literature teacher. Grades every slide, sighs at clichés and praises the rare good word', '예: 엄격한 문학 선생님. 슬라이드마다 점수를 매기고, 클리셰에는 한숨을 쉬며 드물게 잘 쓴 표현을 칭찬해.')}"></textarea></label>
 <p class="swr-err" id="swr_e"></p>
-<button class="swr-go" id="swr_send">${tr('Отправить', 'Send')}</button>
-<button class="swr-alt" id="swr_back">${tr('Назад', 'Back')}</button>`);
+<button class="swr-go" id="swr_send">${tr('Отправить', 'Send', '보내기')}</button>
+<button class="swr-alt" id="swr_back">${tr('Назад', 'Back', '뒤로')}</button>`);
     const pre = root.querySelector('#swr_folder'), box = root.querySelector('#swr_pieces'), t = root.querySelector('#swr_t'), send = root.querySelector('#swr_send');
     const full = root.querySelector('#swr_full'), lines = Object.fromEntries(Object.entries(baseLines(R, s.gender)).filter(([k, v]) => v && !PRIVATE.has(k)));
     const show = () => { const folder = buildFolder(R, { pieces: box.checked, noSwipes: HOST.noSwipes }); pre.textContent = folder; full.textContent = buildPrompt(folder, { gender: s.gender, tone: t.value, custom: s.customHost, lines, app: HOST.name }); };
@@ -320,24 +320,24 @@ function screenJoker() {
     const voice = () => {
         cw.hidden = t.value !== 'custom';
         root.querySelector('#swr_voice').textContent = t.value === 'custom'
-            ? tr('Модель возьмёт из описания голос и манеру. Формат слайдов и проверки останутся как у всех ведущих.', 'The model takes the voice and manner from your description. The slide format and the checks stay the same as for every host.')
-            : tr(PERSONAS[t.value].voice, PERSONAS[t.value].voiceEn);
+            ? tr('Модель возьмёт из описания голос и манеру. Формат слайдов и проверки останутся как у всех ведущих.', 'The model takes the voice and manner from your description. The slide format and the checks stay the same as for every host.', '모델은 설명에서 목소리와 말투를 가져와. 슬라이드 형식과 검증 기준은 다른 진행자와 같아.')
+            : tr(PERSONAS[t.value].voice, PERSONAS[t.value].voiceEn, PERSONAS[t.value].voiceKo);
     };
     voice(); t.onchange = () => { voice(); show(); };
     const back = root.querySelector('#swr_back');
     back.onclick = screenReady;
     send.onclick = async () => {
-        if (t.value === 'custom' && !s.customHost.trim()) { root.querySelector('#swr_e').textContent = tr('Сначала опиши своего ведущего.', 'Describe your host first.'); cv.focus(); return; }
+        if (t.value === 'custom' && !s.customHost.trim()) { root.querySelector('#swr_e').textContent = tr('Сначала опиши своего ведущего.', 'Describe your host first.', '먼저 진행자 설명을 적어 줘.'); cv.focus(); return; }
         s.tone = t.value; HOST.save();
         // модель с размышлениями может думать пару минут: показываем, сколько прошло, и даём отменить
         let stopped = false;
-        const t0 = Date.now(), think = tr('Шутник думает…', 'The host is thinking…');
+        const t0 = Date.now(), think = tr('Шутник думает…', 'The host is thinking…', '진행자가 생각하는 중…');
         const clock = setInterval(() => { const sec = Math.round((Date.now() - t0) / 1000); if (send.isConnected) send.textContent = `${think} ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }, 1000);
         send.disabled = true; send.textContent = think;
         root.querySelector('#swr_e').textContent = '';
-        back.textContent = tr('Отменить', 'Cancel');
+        back.textContent = tr('Отменить', 'Cancel', '취소');
         back.onclick = () => { stopped = true; try { HOST.stop(); } catch { /* запрос уже закончился */ } };
-        const idle = label => { send.disabled = false; send.textContent = label; back.textContent = tr('Назад', 'Back'); back.onclick = screenReady; };
+        const idle = label => { send.disabled = false; send.textContent = label; back.textContent = tr('Назад', 'Back', '뒤로'); back.onclick = screenReady; };
         try {
             const r = await askJoker(R, { pieces: box.checked, gender: s.gender, tone: s.tone, custom: s.customHost, isCancelled: () => stopped, app: HOST.name, noSwipes: HOST.noSwipes, generate: HOST.generate, amountGen: HOST.amountGen?.() });
             joker = { ...r, lang: lang() };
@@ -347,9 +347,9 @@ function screenJoker() {
         } catch (e) {
             if (!stopped) console.error('[SLAYwrapped]', e);
             if (!send.isConnected) return;
-            if (stopped) { idle(tr('Отправить', 'Send')); return; }
-            root.querySelector('#swr_e').textContent = tr(`Шутник не справился: ${e.message || e}. Итоги работают и без него.`, `The host failed: ${e.message || e}. The review works without it.`) + (e.raw ? tr(` Модель прислала: ${e.raw}`, ` The model sent: ${e.raw}`) : '');
-            idle(tr('Попробовать ещё раз', 'Try again'));
+            if (stopped) { idle(tr('Отправить', 'Send', '보내기')); return; }
+            root.querySelector('#swr_e').textContent = tr(`Шутник не справился: ${e.message || e}. Итоги работают и без него.`, `The host failed: ${e.message || e}. The review works without it.`, `진행자 요청 실패: ${e.message || e}. 진행자 없이도 결과를 볼 수 있어.`) + (e.raw ? tr(` Модель прислала: ${e.raw}`, ` The model sent: ${e.raw}`, ` 모델 응답: ${e.raw}`) : '');
+            idle(tr('Попробовать ещё раз', 'Try again', '다시 시도'));
         } finally { clearInterval(clock); }
     };
 }
@@ -363,7 +363,7 @@ function screenStory() {
     const built = story();
     built.html = built.html.replace(/url\('([^']+)'\)/g, (m, u) => `url('${small.get(u) || u}')`);
     card = built.card;
-    root.innerHTML = `<button class="swr-x" type="button" aria-label="${tr('Закрыть', 'Close')}"><i class="fa-solid fa-xmark"></i></button><div class="story" id="swr_st"><div class="prog"></div><div class="ss">${built.html}</div><div class="tap"><div></div><div></div></div></div>`;
+    root.innerHTML = `<button class="swr-x" type="button" aria-label="${tr('Закрыть', 'Close', '닫기')}"><i class="fa-solid fa-xmark"></i></button><div class="story" id="swr_st"><div class="prog"></div><div class="ss">${built.html}</div><div class="tap"><div></div><div></div></div></div>`;
     root.querySelector('.swr-x').onclick = close;
     const st = root.querySelector('#swr_st'), prog = st.querySelector('.prog'), ss = [...st.querySelectorAll('.s')];
     prog.innerHTML = ss.map(() => '<i><b></b></i>').join('');
@@ -535,10 +535,10 @@ globalThis.__swrDispose = () => { cancelled = true; runId++; clearTimeout(timer)
 async function saveCard(btn) {
     if (btn?.dataset.busy) return;
     const label = btn?.textContent;
-    if (btn) { btn.dataset.busy = 1; btn.textContent = tr('Сохраняю…', 'Saving…'); }
+    if (btn) { btn.dataset.busy = 1; btn.textContent = tr('Сохраняю…', 'Saving…', '저장 중…'); }
     try { await drawCard(); if (btn) btn.textContent = label; } catch (e) {
         console.error('[SLAYwrapped] карточка', e);
-        if (btn) { btn.textContent = tr('Не вышло', 'Failed'); setTimeout(() => { if (btn.isConnected) btn.textContent = label; }, 2500); }
+        if (btn) { btn.textContent = tr('Не вышло', 'Failed', '실패했어'); setTimeout(() => { if (btn.isConnected) btn.textContent = label; }, 2500); }
     } finally { if (btn) delete btn.dataset.busy; }
 }
 
@@ -557,7 +557,7 @@ async function drawCard() {
     rr(m, m, W - 2 * m, H - 2 * m, 54); g.fillStyle = bone; g.fill(); g.lineWidth = 10; g.strokeStyle = ink; g.stroke();
     g.fillStyle = ink;
     const left = m + 70;
-    g.font = '500 36px "Bricolage Grotesque", sans-serif'; g.fillText(tr(`Мой ${card.year} ${HOST.place[0]}`, `My ${card.year} ${HOST.place[1]}`), left, m + 120);
+    g.font = '500 36px "Bricolage Grotesque", sans-serif'; g.fillText(tr(`Мой ${card.year} ${HOST.place[0]}`, `My ${card.year} ${HOST.place[1]}`, `${card.year}년 나의 기록`), left, m + 120);
     // подпись SLAY ✦ wrapped справа в той же строке
     g.save(); g.textAlign = 'right';
     g.font = '800 26px "Bricolage Grotesque", sans-serif'; g.fillText('W R A P P E D', W - m - 70, m + 118);
@@ -605,7 +605,7 @@ async function drawCard() {
     g.fillText(card.foot?.[0] || '', left, H - m - 60);
     if (card.foot?.[1]) { g.textAlign = 'right'; g.fillText(card.foot[1], W - m - 70, H - m - 60); }
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-    const file = new File([blob], `${tr('итоги', 'wrapped')}-${card.year}.png`, { type: 'image/png' });
+    const file = new File([blob], `${tr('итоги', 'wrapped', '올해의기록')}-${card.year}.png`, { type: 'image/png' });
     if (HOST.saveFile) { await HOST.saveFile(c, file.name); return; }
     // «Поделиться» только на телефоне: на компьютере привычнее обычное скачивание. Отменили окно: значит, передумали, файл не навязываем
     if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) {
@@ -617,4 +617,5 @@ async function drawCard() {
 }
 
 HOST.onOpen?.(open);
-HOST.onLang?.(() => { setLang(HOST.lang()); fab.title = tr('Итоги года', 'Year in review'); if (!root.hidden && !root.querySelector('#swr_st')) (R ? screenReady() : screenStart()); });
+HOST.onLang?.(() => { setLang(HOST.lang()); fab.title = tr('Итоги года', 'Year in review', '올해의 기록'); if (!root.hidden && !root.querySelector('#swr_st')) (R ? screenReady() : screenStart()); });
+
